@@ -1,7 +1,7 @@
 # friendslop
 
 A fast arena FPS for private lobbies, 1v1 up to 4v4, that runs in the browser. Friends open a link and play.
-The maps, weapons, characters and sounds are original; everything is generated in code, so there are no asset files.
+The maps, characters, sounds and most weapons are generated in code. Weapon model files are credited below.
 
 ## Run it
 
@@ -47,10 +47,15 @@ Serve it over HTTPS when it isn't localhost. Browsers limit the invite-copy butt
 | Change this | Here |
 | --- | --- |
 | Gun stats | `shared/weapons.js` |
+| Gun model files | `client/gunmodels.js` |
 | Movement feel | `MOVE` in `shared/sim.js` |
 | Maps | `shared/maps.js` |
 | Lobby options | `shared/rules.js` |
 | Default keybinds and settings | `client/settings.js` |
+
+## Credits
+
+- Wasp: ["Mp5"](https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608) by [Long Nguyễn](https://sketchfab.com/LongNguyen89), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Realigned and relit at load time; the file is unmodified.
 
 ## How the netcode works
 

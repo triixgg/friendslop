@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gunModel } from './gunmodels.js';
 export const TEAM_COLORS = [0x2fb8a6, 0xf2785c];
 const mats = new Map();
 const mat = c => { if (!mats.has(c)) mats.set(c, new THREE.MeshLambertMaterial({ color: c })); return mats.get(c); };
@@ -17,7 +18,7 @@ const BUILD = [
   g => { part(g, PALE, .045, .06, .22, 0, .02, -.08); part(g, DARK, .042, .13, .06, 0, -.07, .0, -.2); part(g, 0xf2785c, .047, .015, .16, 0, -.015, -.08); part(g, DARK, .01, .02, .015, 0, .058, -.17); return .07; },
   g => { part(g, 0xc7ccd1, .045, .05, .3, 0, .035, -.16); part(g, 0xc7ccd1, .075, .075, .09, 0, .01, -.02); part(g, 0xa8603c, .045, .14, .06, 0, -.09, .06, -.35); part(g, DARK, .01, .025, .02, 0, .07, -.29); return .082; },
 ];
-export function gun(id) { const g = new THREE.Group(); g.userData.sight = BUILD[id](g); g.userData.muzzle = [-.62, -.38, -.92, -.63, -.7, -.2, -.32][id]; return g; }
+export function gun(id) { const model = gunModel(id); if (model) return model; const g = new THREE.Group(); g.userData.sight = BUILD[id](g); g.userData.muzzle = [-.62, -.38, -.92, -.63, -.7, -.2, -.32][id]; return g; }
 
 function label(text, color) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 48;

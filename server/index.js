@@ -12,8 +12,8 @@ import { Lobby, lobbies } from './lobby.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 3000);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
-const MOUNTS = { '/shared/': 'shared', '/vendor/': 'node_modules/three/build', '/': 'client' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary' };
+const MOUNTS = { '/shared/': 'shared', '/vendor/': 'node_modules/three/build', '/addons/': 'node_modules/three/examples/jsm', '/': 'client' };
 
 const zipped = new Map();                                    // file -> { mtime, data }
 async function load(file) {
@@ -32,7 +32,7 @@ const http = createServer(async (req, res) => {
     const file = path.join(dir, url === '/' ? 'index.html' : url.slice(mount.length));
     if (!file.startsWith(dir + path.sep) || !TYPES[path.extname(file)]) throw 0;
     const data = await load(file);
-    res.writeHead(200, { 'content-type': TYPES[path.extname(file)], 'content-encoding': 'gzip', 'cache-control': mount === '/vendor/' ? 'public, max-age=86400' : 'no-cache', 'x-content-type-options': 'nosniff' });
+    res.writeHead(200, { 'content-type': TYPES[path.extname(file)], 'content-encoding': 'gzip', 'cache-control': mount === '/vendor/' || mount === '/addons/' ? 'public, max-age=86400' : 'no-cache', 'x-content-type-options': 'nosniff' });
     res.end(data);
   } catch { res.writeHead(404).end('Not found'); }
 });

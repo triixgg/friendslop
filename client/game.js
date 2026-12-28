@@ -203,7 +203,7 @@ export class Game {
     this.swing = Math.max(0, (this.swing ?? 0) - dt * 3.4); this.toss = Math.max(0, (this.toss ?? 0) - dt * 3.2);
     const bob = settings.bob * free * (s.ground && !s.slide ? Math.min(1, speed / 8) : 0), re = s.reload > 0 ? Math.sin(Math.min(1, (1 - s.reload / w.reload) * 1.02) * Math.PI) : 0, low = (s.sw / w.draw) * .3 + (s.mantle ? .16 : 0) + Math.sin(this.toss * Math.PI) * .25, sw = Math.sin(this.swing * Math.PI);
     if (this.wasReload && !s.reload && !s.sw) sfx.ready(); this.wasReload = s.reload > 0;
-    this.rig.position.set(lerp(.19, 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16, lerp(-.2, -g.userData.sight, a) - Math.abs(Math.cos(this.bobT)) * .014 * bob - low - re * .1 - this.dip * .25 * free, lerp(-.56, -.42, a) + this.kick * (.06 - a * .02) - sw * .2);
+    this.rig.position.set(lerp(.19, 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16, lerp(-.2, -g.userData.sight, a) - Math.abs(Math.cos(this.bobT)) * .014 * bob - low - re * .1 - this.dip * .25 * free, lerp(-.56, g.userData.aimZ ?? -.42, a) + this.kick * (.06 - a * .02) - sw * .2);
     this.rig.rotation.set(this.kick * (.07 - a * .06) - re * .5 - low * 1.2, sw * .7, (s.slide ? .28 : 0) * free + re * .5);
     this.flashT = Math.max(0, (this.flashT ?? 0) - dt); this.flash.visible = this.flashT > 0; this.flash.position.set(0, .03, g.userData.muzzle - .05); this.flash.rotation.z = this.bobT * 9 + s.shots;
   }

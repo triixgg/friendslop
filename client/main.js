@@ -6,7 +6,9 @@ import { input, lock, goFullscreen } from './input.js';
 import { onSettings, save, settings } from './settings.js';
 import { closeSettings, drawLoadout, drawLobby, openSettings } from './menus.js';
 import { sfx, wake } from './audio.js';
+import { loadGunModels } from './gunmodels.js';
 
+loadGunModels();
 const canvas = $('view'), net = new Net(), hud = new Hud();
 let renderer = null, game = null, me = null, lobby = null, screen = 'home', leaving = false;
 try {
