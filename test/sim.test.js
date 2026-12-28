@@ -43,7 +43,7 @@ test('the sniper is loose from the hip, exact when scoped, and never kills from 
 });
 test('mantles a ledge too tall to jump, not a full wall', () => {
   const wall = h => [...flat, { x0: -5, x1: 5, y0: 0, y1: h, z0: -10, z1: -2 }];
-  const a = make(); run(a, B.FWD | B.JUMP, 1.5, ctx(wall(2.4))); assert.ok(a.y > 2.3 , `y ${a.y}`);
+  const a = make(0, 0, 1); run(a, B.FWD, 0.3, ctx(wall(2.4))); run(a, B.FWD | B.JUMP, 1.5, ctx(wall(2.4))); assert.ok(a.y > 2.3 , `y ${a.y}`);
   const b = make(); run(b, B.FWD | B.JUMP, 3, ctx(wall(4))); assert.ok(b.y < 2 && b.z > -2);
 });
 test('ramps work both ways', () => {
