@@ -1,4 +1,5 @@
 // The players you see: one skinned model per team, posed every frame from how they are moving. No canned animations.
+import { GRIPS } from './grips.js';
 import * as THREE from 'three';
 import { gun, label } from './models.js';
 import { frag } from './arsenal.js';
@@ -187,7 +188,7 @@ export class Character {
     const nod = e.pitch * .75; this.set('head', MID.set(this.lx * .4 + .018 * this.aim, e.h - .262 + bounce * .4, NECK.z - .03), A.set(-this.lx * .25 - .15 * this.aim, -Math.cos(nod), Math.sin(nod)), H1.set(.05, Math.sin(nod), -Math.cos(nod))); // cheek down on the stock
 
     // Arms: both hands go to the gun, elbows down and out.
-    this.grip ??= this.weapon === 'frag' ? FRAG_UP : gripOf(this.gun, this.weapon); this.hold.updateMatrix(); let at = this.hold.matrix, grip = this.grip; if (this.job) { this.root.updateMatrix(); at = WORK.copy(this.root.matrix).invert().multiply(this.job.at); grip = this.job.grip; } for (const [s, side] of SIDES) setArm(bones, s, T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix), at, grip[s], POLE.set(side * lerp(side < 0 ? .8 : 1.1, side < 0 ? .5 : .75, this.aim), -1, .25));
+    this.grip ??= this.weapon === 'frag' ? FRAG_UP : gripOf(this.gun, this.weapon); this.hold.updateMatrix(); let at = this.hold.matrix, grip = this.grip; if (this.job) { this.root.updateMatrix(); at = WORK.copy(this.root.matrix).invert().multiply(this.job.at); grip = this.job.grip; } for (const [s, side] of SIDES) setArm(bones, s, T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix), at, grip[s], side < 0 && grip.L.under ? inLine(T2, at, grip.L) : POLE.set(side * lerp(side < 0 ? .8 : 1.1, side < 0 ? .5 : .75, this.aim), -1, .25));
 
     // Legs: put each foot somewhere, then solve the knee.
     const hs = Math.sin(hips), hc = Math.cos(hips), fx = -hs, fz = -hc; // where the hips point
@@ -212,36 +213,19 @@ const WORK = new THREE.Matrix4(), POINT = V(), SIDES = [['L', -1], ['R', 1]], GR
    palm: middle of the palm · along: wrist to knuckles · face: where the palm looks · fingers: how far each part of each finger is bent, index finger first · thumb: where it points
    under: which way the fingers cross beneath the barrel, if not straight on from the hand */
 const TRIGGER = { palm: [.028, -.036, .004], along: [-.08, .04, -1], face: [-1, -.05, .05], thumb: [-.55, -.12, -.85] };
-const AHEAD = [.265, .27, .225, .352, .34];
-const ray = new THREE.Raycaster(), grips = new Map(), FLESH = .0085; // half a finger's thickness
-/** Closes every finger round the barrel: each joint in turn bends until that part of the finger meets the gun. inside(x, y) says whether a point is too close to it. */
-function close(hold, inside) {
-  const along = V(...hold.along), hand = frame(new THREE.Matrix4(), V(...hold.palm).addScaledVector(along, -.045), along, V(...hold.face)), one = V(...hold.under), d = V();
-  const hits = (at, a, len) => { d.copy(one).multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)); for (let t = .2; t <= 1; t += .1) if (inside(at.x + d.x * len * t, at.y + d.y * len * t)) return true; return false; };
-  return { ...hold, fingers: model.fingers.L.map(f => { const at = f.at.clone().applyMatrix4(hand); let a = -.1; return f.len.map((len, k) => { const stop = a + [1.7, 1.75, 1.2][k]; while (a > -.3 && hits(at, a, len)) a -= .04; while (a < stop && !hits(at, a + .04, len)) a += .04; const out = a; at.addScaledVector(one, Math.cos(a) * len).addScaledVector(UP, Math.sin(a) * len); return out; }); }) };
-}
 /** Round the grenade with the right hand, the left at its pin. */
 const FRAG_GRIP = { get R() { return { palm: [.041, -.006, .012], along: [-.12, .1, -.98], face: [-.98, -.02, -.12], fingers: fist(1.12, 1.2), thumb: [-.62, .35, -.7] }; }, get L() { return { palm: [-.062, .012, .05], along: [.42, .42, -.8], face: [.8, -.1, .4], fingers: fist(.8, 1.2, [.35, .6, .4]), thumb: [.62, .35, -.7] }; } };
 /** The same as others see it: the throwing hand up, the other arm out in front for balance. */
 const FRAG_UP = { get R() { return { ...FRAG_GRIP.R, palm: [.058, -.008, .02], fingers: fist(.85, 1.1) }; }, get L() { return { palm: [-.4, -.2, -.24], along: [.25, .15, -.95], face: [.35, -.9, 0], fingers: fist(.25, .35), thumb: [.75, .1, -.6] }; } };
 const fist = (a, b, index) => [0, 1, 2, 3].map(n => n || !index ? [a, a + b * .7, a + b * 1.15] : index), BESIDE = [-.12, .04, .22]; // the trigger finger lies along the gun, by the trigger
-/** Works out the free hand's hold by feel: the palm goes flush under the handguard, then every joint bends until it touches the gun. */
+/** Where both hands go on a weapon. The long guns' holds come from grips.js, fitted to each model by gripfit.js. */
+/** For gripfit.js. */
+export const fitting = () => ({ model, frame, TRIGGER, trigger: fist(1.25, 1.35, BESIDE) });
 export function gripOf(g, id) {
   if (id === 'frag') return FRAG_GRIP;
   // Pistols: the firing hand sits high under the slide, and the free hand closes round the front of it with both thumbs forward.
   if (id > 4) return { R: { fingers: fist(1.2, 1.5, BESIDE), palm: [.021, -.018, .024], along: [-.3, .06, -.95], face: [-.95, -.04, -.3], thumb: [-.62, .02, -.78] }, L: { fingers: fist(1.4, 1.5), palm: [-.031, -.04, -.012], along: [.2, .3, -.93], face: [1, -.04, .2], thumb: [.16, .24, -.96] } };
-  if (grips.has(id)) return grips.get(id);
-  const f = AHEAD[id]; g.updateWorldMatrix(true, true); const m = g.matrixWorld, inv = m.clone().invert(), feel = (o, d) => { ray.set(V(...o).applyMatrix4(m), V(...d).transformDirection(m)); return ray.intersectObject(g, true)[0]?.point.clone().applyMatrix4(inv); };
-  let low = 1; for (const x of [-.01, 0, .01]) for (const z of [-.03, 0, .03]) low = Math.min(low, feel([x, -1, -f + z], [0, 1, 0])?.y ?? 1); if (low > .1) low = 0;
-  // Outline of the gun where the hand is: how far it sticks out on each side, every 4 mm of height.
-  const side = d => Array.from({ length: 40 }, (_, i) => Math.max(...[-.025, 0, .025].map(z => (feel([d, low + .002 + i * .004, -f + z], [-d, 0, 0])?.x ?? -9 * d) * d))), far = side(1), near = side(-1), at = (list, y) => y < low - FLESH * .7 ? -9 : list[Math.max(0, Math.round((y - low - .002) / .004))] ?? -9;
-  // The hand comes up from below left, nearly in line with the forearm, and the fingers close round the barrel itself: under it, then up the far side.
-  const along = V(.56, .06, -.83).normalize(), face = V(.12, 1, 0); face.addScaledVector(along, -face.dot(along)).normalize();
-  const wide = Math.max(...far.slice(0, 6), .012), under = V(.93, 0, -.37).normalize(), hand = new THREE.Matrix4(), palm = V(), joint = V(wide + FLESH - model.bone.finger * under.x + .003, low - FLESH - .002, -f);
-  palm.copy(V().copy(joint).sub(V().copy(model.knuckle.L).applyMatrix4(frame(hand, V(), along, face)))); frame(hand, palm, along, face); palm.addScaledVector(along, .045);
-  const root = V().copy(model.thumb.L).applyMatrix4(hand), rest = V(0, .3, -.95).normalize(), end = Math.max(at(near, root.y + .02), at(near, root.y + .01), .01) + FLESH; rest.x = clamp((-end - root.x) / model.bone.thumb, -.8, .8);
-  const inside = (x, y) => y > low - FLESH && x < Math.max(at(far, y), at(far, y + .004), at(far, y - .004)) + FLESH;
-  const hold = { R: { ...TRIGGER, fingers: fist(1.25, 1.35, BESIDE) }, L: close({ palm: palm.toArray(), along: along.toArray(), face: face.toArray(), under: under.toArray(), thumb: rest.normalize().toArray() }, inside) }; grips.set(id, hold); return hold;
+  return GRIPS[id];
 }
 /** Hands on the bomb, in the bomb's own space (its front is towards you, +z). carry: held by both sides. type: one steadies it, the other works the keypad. */
 const CARRY = { L: { palm: [-.245, .05, .02], along: [.1, -.12, -1], face: [1, .06, .08], fingers: fist(.6, 1), thumb: [.3, .75, -.6] }, R: { palm: [.245, .05, .02], along: [-.1, -.12, -1], face: [-1, .06, .08], fingers: fist(.6, 1), thumb: [-.3, .75, -.6] } };
@@ -252,6 +236,8 @@ export function bombGrip(typing, tap, side = 0) {
 }
 const LONG = V();
 const put = (bones, k, at, along, front) => frame(bones[k].matrix, at, along, front);
+/** Which way the elbow has to point for the forearm to run straight on into the hand. */
+function inLine(from, h, g) { HAND.set(...g.along).transformDirection(h); return POLE.set(...g.palm).applyMatrix4(h).addScaledVector(HAND, -.045 - model.lower).addScaledVector(POINT.set(...g.palm).applyMatrix4(h).add(from), -.5).addScaledVector(UP, -.06); }
 /** Poses one arm so its hand holds the gun whose matrix is h. */
 export function setArm(bones, s, from, h, g, pole, long = 1) {
   HAND.set(...g.along).transformDirection(h); PALM.set(...g.face).transformDirection(h); PALM.addScaledVector(HAND, -PALM.dot(HAND)).normalize();
@@ -265,7 +251,7 @@ export function setArm(bones, s, from, h, g, pole, long = 1) {
   put(bones, 'thumb' + s, MID.copy(model.thumb[s]).applyMatrix4(hand), D1.set(...g.thumb).transformDirection(h), PALM);
 }
 
-const FOREARM = { L: [.43, .3, -.85], R: [-.3, .42, -.86] }; // elbow to wrist, as you see it
+const FOREARM = { L: [.27, .24, -.93], R: [-.22, .3, -.93] }, REACH = { L: 1.7, R: 1 }; // elbow to wrist, as you see it, and how much longer than life so the elbow stays off screen
 /** Your own arms in first person: the same model with everything but the arms left out. */
 export class Arms {
   constructor(team) { this.team = team; this.root = new THREE.Group(); this.reload = 0; }
@@ -282,7 +268,7 @@ export class Arms {
     for (const [s, side] of SIDES) {
       let k = this.grip[s]; if (side < 0 && away) k = { ...k, palm: [k.palm[0] - .03 * away, k.palm[1] + (-.17 - k.palm[1]) * away, k.palm[2] + (-.04 - k.palm[2]) * away] };
       // Your shoulders are out of sight, so the arm is laid out from the hand back: the forearm keeps close to the line of the hand.
-      const f = D1.set(...FOREARM[s]).normalize(), u = POLE.set(side * -.1, .8, -.6).normalize(), from = T2.set(...k.palm).applyMatrix4(h).addScaledVector(HAND.set(...k.along).transformDirection(h), -.045).addScaledVector(f, -model.lower).addScaledVector(u, -model.upper); setArm(this.bones, s, from, h, k, POLE);
+      const f = D1.set(...FOREARM[s]).normalize(), u = POLE.set(side * -.1, .8, -.6).normalize(), from = T2.set(...k.palm).applyMatrix4(h).addScaledVector(HAND.set(...k.along).transformDirection(h), -.045).addScaledVector(f, -model.lower * REACH[s]).addScaledVector(u, -model.upper); setArm(this.bones, s, from, h, k, POLE, REACH[s]);
     }
   }
   /** Both hands on the bomb, whose place in view is the matrix h. */

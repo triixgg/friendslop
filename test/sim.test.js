@@ -185,7 +185,7 @@ test('search and destroy and its map only come together', () => {
   assert.deepEqual([pairMap({ mode: 'snd', map: 'kiln' }, 'mode').map, pairMap({ mode: 'tdm', map: 'switchyard' }, 'map').mode, pairMap({ mode: 'snd', map: 'kiln' }, 'map').mode, pairMap({ mode: 'rounds', map: 'switchyard' }, 'mode').map, pairMap({ mode: 'rounds', map: 'kiln' }, 'map').mode], ['switchyard', 'snd', 'tdm', 'floodgate', 'rounds']);
 });
 test('the shotgun and sniper stay in their lanes', () => {
-  const g = WEAPONS[3], at = d => g.dmg * g.pellets * falloff(g, d); assert.ok(Math.ceil(250 / at(3)) === 3, 'three shots up close'); assert.ok(at(13) < 15, `${at(13)} at 13 m`);
+  const g = WEAPONS[3], at = d => g.dmg * g.pellets * falloff(g, d); assert.equal(g.head, 1, 'no extra for the head'); assert.equal(Math.ceil(250 / at(3)), 5, 'five shots up close'); assert.ok(at(13) < 15, `${at(13)} at 13 m`);
 });
 test('automatic primaries take about a second to kill', () => {
   for (const w of WEAPONS.filter(w => w.auto)) { const t = (Math.ceil(250 / w.dmg) - 1) * 60 / w.rpm; assert.ok(t > 0.9 && t < 1.2, `${w.name} ${t}`); }
