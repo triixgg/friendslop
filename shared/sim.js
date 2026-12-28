@@ -9,10 +9,11 @@ export const B = { FWD: 1, BACK: 2, LEFT: 4, RIGHT: 8, JUMP: 16, CROUCH: 32, SPR
 
 export const MOVE = {
   walk: 6.0, sprint: 7.9, crouch: 3.4, adsMul: 0.88,
+  crouchDown: 4.6, crouchUp: 4.2,                             // metres per second of height
   accel: 16, friction: 11, stopSpeed: 3,
   gravity: 21, jump: 7.4, coyote: 0.09,
   airAccel: 3.2, strafeCap: 1.1, strafeAccel: 55, maxSpeed: 14.5,
-  slideMin: 5.2, slideBoost: 3.4, slideTop: 11.8, slideDrag: 4.6, slideEnd: 3.8, slideCd: 0.75, slideSteer: 1.6,
+  slideMin: 5.2, slideBoost: 3.4, slideTop: 11.8, slideDrag: 3.2, slideEnd: 3.6, slideCd: 0.75, slideSteer: 1.6,
   mantleReach: 1.5, mantleSpeed: 6.6,
 };
 
@@ -99,9 +100,9 @@ function movement(s, btn, pressed, yaw, ctx, on) {
 
   // Stance
   const wantLow = !!(btn & B.CROUCH);
-  if (wantLow) s.h = Math.max(CROUCH, s.h - 7 * DT);
+  if (wantLow) s.h = Math.max(CROUCH, s.h - M.crouchDown * DT);
   else if (s.h < STAND) {
-    const h = Math.min(STAND, s.h + 6 * DT);
+    const h = Math.min(STAND, s.h + M.crouchUp * DT);
     if (!blocked(solids, s.x, s.y + 0.01, s.z, h)) s.h = h;
   }
   const low = s.h < 1.45;

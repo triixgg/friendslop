@@ -38,7 +38,7 @@ Serve it over HTTPS when it isn't localhost. Browsers limit the invite-copy butt
 
 ## Gunplay
 
-- Hip fire is accurate for everything but the shotgun, even while moving or jumping. Aiming adds zoom and removes the last bit of spread.
+- Hip fire is accurate for everything but the shotgun and the sniper, even while moving or jumping. Aiming adds zoom and removes the last bit of spread.
 - There is no visual recoil: the gun stays put when it fires, and shots always go to the centre of the screen.
 - Every gun except the sniper can use iron sights, a holo or a red dot. Pick them under your loadout, even mid-match.
 - The view climbs gently as you fire and settles into a sway you can learn. Pull down to hold it.
@@ -57,7 +57,7 @@ Serve it over HTTPS when it isn't localhost. Browsers limit the invite-copy butt
 
 ## Credits
 
-- Wasp: ["Mp5"](https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608) by [Long Nguyễn](https://sketchfab.com/LongNguyen89), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Realigned and relit at load time; the file is unmodified.
+- Wasp: ["Mp5"](https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608) by [Long Nguyễn](https://sketchfab.com/LongNguyen89), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Realigned, relit, and shown without its front sight when an optic is fitted; the file itself is unmodified.
 
 ## How the netcode works
 

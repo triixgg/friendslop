@@ -43,7 +43,6 @@ export const sfx = {
   step: at => play(at ? 0.5 : 0.1, at, g => { hiss(g, 420 + Math.random() * 160, 1.2, 0.07, 0.9); }),
   jump: at => play(0.12, at, g => hiss(g, 700, 0.8, 0.1, 0.7)),
   land: at => play(0.25, at, g => { tone(g, 130, 55, 0.11, 0.8); hiss(g, 500, 0.8, 0.08, 0.5); }),
-  slide: at => play(0.25, at, g => hiss(g, 1100, 0.6, 0.45, 0.6)),
   mantle: () => play(0.25, null, g => { hiss(g, 600, 1, 0.12, 0.7); hiss(g, 900, 1, 0.1, 0.5, 'bandpass', 0.12); }),
   reload: at => play(0.3, at, g => { hiss(g, 2600, 3, 0.05, 1); hiss(g, 1700, 3, 0.06, 1, 'bandpass', 0.35); }),
   ready: () => play(0.3, null, g => { hiss(g, 3000, 3, 0.05, 1); tone(g, 500, 300, 0.05, 0.3, 'square'); }),

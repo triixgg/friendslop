@@ -23,7 +23,16 @@ test('sprint, slide and slide-hop speeds', () => {
   assert.ok(speed(s) > 10.5 && s.slide, `slide ${speed(s)}`);
   run(s, B.FWD | B.JUMP, 0.05);
   assert.ok(!s.ground && speed(s) > 10, 'jumping out of a slide keeps momentum');
-  run(s, B.FWD | B.CROUCH, 3); assert.equal(s.slide, 0);
+  run(s, B.FWD | B.CROUCH, 4); assert.equal(s.slide, 0);
+});
+test('slides carry a long way on flat ground', () => {
+  const s = make(); run(s, B.FWD | B.SPRINT, 1); const z = s.z; run(s, B.FWD | B.CROUCH, 0.05); let t = 0; while (s.slide && t < 5) { run(s, B.FWD | B.CROUCH, DT); t += DT; }
+  assert.ok(t > 2 && t < 2.8, `time ${t}`); assert.ok(z - s.z > 15 && z - s.z < 21, `distance ${z - s.z}`);
+});
+test('the sniper is loose from the hip, exact when scoped, and never kills from full health', () => {
+  const w = WEAPONS[2], s = make(); s.w0 = 2; s.a0 = 9; let hip = 0, ads = 1;
+  run(s, B.FIRE, 0.1, ctx(), { fire: f => { hip = f.spread; } }); run(s, B.ADS, 2); run(s, B.ADS | B.FIRE, 0.1, ctx(), { fire: f => { ads = f.spread; } });
+  assert.ok(hip > 0.05, `hip ${hip}`); assert.equal(ads, 0); assert.ok(w.dmg * w.head < 250);
 });
 test('mantles a ledge too tall to jump, not a full wall', () => {
   const wall = h => [...flat, { x0: -5, x1: 5, y0: 0, y1: h, z0: -10, z1: -2 }];
@@ -133,8 +142,8 @@ test('being hit changes health and nothing else', () => {
 test('automatic primaries take about a second to kill', () => {
   for (const w of WEAPONS.filter(w => w.auto)) { const t = (Math.ceil(250 / w.dmg) - 1) * 60 / w.rpm; assert.ok(t > 0.9 && t < 1.2, `${w.name} ${t}`); }
 });
-test('hip fire is accurate while sprinting, jumping and spraying', () => {
-  for (const w of WEAPONS.filter(w => w.pellets === 1)) {
+test('hip fire is accurate while sprinting, jumping and spraying, except the sniper', () => {
+  for (const w of WEAPONS.filter(w => w.pellets === 1 && !w.scope)) {
     const s = make(); s.w0 = s.w1 = w.id; s.a0 = s.a1 = 99; let worst = 0;
     run(s, B.FWD | B.SPRINT | B.JUMP | B.FIRE, 1, ctx(), { fire: f => { worst = Math.max(worst, f.spread); } });
     assert.ok(worst > 0 && worst <= 0.006, `${w.name} ${worst}`);
