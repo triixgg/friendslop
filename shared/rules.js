@@ -24,8 +24,8 @@ export const RULES = {
   weapons: { label: 'Primaries', type: 'pick', options: [['all', 'Everyone picks'], ...WEAPONS.filter(w => w.slot === 0).map(w => [w.id, w.name + ' only'])], def: 'all' },
   fillBots: { label: 'Fill with bots', type: 'bool', def: false },
   botSkill: { label: 'Bot skill', type: 'pick', options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']], def: 1 },
-  color0: { label: TEAMS[0] + ' color', type: 'color', def: '#2fb8a6' },
-  color1: { label: TEAMS[1] + ' color', type: 'color', def: '#f0923e' },
+  color0: { label: TEAMS[0] + ' color', type: 'color', def: '#8420f0' },
+  color1: { label: TEAMS[1] + ' color', type: 'color', def: '#d9dde2' },
 };
 export const defaultRules = () => Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.def]));
 

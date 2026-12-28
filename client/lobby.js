@@ -7,12 +7,12 @@ import { settings } from './settings.js';
 import { drawLoadout } from './menus.js';
 import { mapPicture } from './modelfiles.js';
 
-const SWATCHES = ['#2fb8a6', '#f0923e', '#e23a48', '#3d7bf0', '#8c55e0', '#e65aa8', '#58b23c', '#e8c22e', '#d9dde2', '#4a525e'];
+const SWATCHES = ['#8420f0', '#d9dde2', '#2fb8a6', '#f0923e', '#e23a48', '#3d7bf0', '#e65aa8', '#58b23c', '#e8c22e', '#4a525e'];
 const MODES = { tdm: 'First team to the kill goal. You come back after a few seconds.', rounds: 'One life each round. Last team standing takes it.', snd: 'Attackers plant a bomb, defenders stop them. Has its own big map.' };
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), alike = (a, b) => { const p = rgb(a), q = rgb(b); return Math.hypot(...p.map((v, i) => v - q[i])) < 90; };
 /** Everything on the page that stands for a team follows the lobby's colours, with dark or light lettering, whichever reads better. */
 export function paintTeams(rules, mine) {
-  const s = document.documentElement.style; for (const t of [0, 1]) { const [r, g, b] = rgb(rules['color' + t]); s.setProperty('--t' + t, rules['color' + t]); s.setProperty('--on' + t, r * .3 + g * .59 + b * .11 > 120 ? '#14161b' : '#ffffff'); }
+  const s = document.documentElement.style; for (const t of [0, 1]) { const [r, g, b] = rgb(rules['color' + t]); s.setProperty('--t' + t, rules['color' + t]); s.setProperty('--on' + t, r * .3 + g * .59 + b * .11 > 120 ? '#0d0a16' : '#ffffff'); }
   s.setProperty('--mine', `var(--t${mine})`);
 }
 const button = (cls, text, on, off = false) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = on; b.disabled = off; return b; };
@@ -37,9 +37,9 @@ export class LobbyUI {
     for (const b of document.querySelectorAll('#menu [data-panel]')) b.classList.toggle('on', b.dataset.panel === this.open);
     if (!l) { $('start').disabled = true; $('tags').replaceChildren(); return; }
     const me = this.mine(); paintTeams(l.rules, me?.team ?? 0); $('count').textContent = `${l.members.length}/${l.rules.size * 2}`;
-    const start = $('start'); start.disabled = !this.can; start.firstElementChild.textContent = this.host ? 'Start match' : 'Waiting'; start.lastElementChild.textContent = this.host ? '' : `for ${l.members.find(m => m.id === l.host)?.name ?? 'the host'} to start`;
+    const start = $('start'); start.disabled = !this.can; start.children[1].textContent = this.host ? 'Start match' : 'Waiting'; start.lastElementChild.textContent = this.host ? '' : `for ${l.members.find(m => m.id === l.host)?.name ?? 'the host'} to start`;
     this.cards(l); this.tags(l);
-    if (!this.open) return; const titles = { lobby: 'Lobby', teams: 'Team settings', match: 'Match settings', loadout: 'Loadout' }; $('panel-title').textContent = titles[this.open];
+    if (!this.open) return; const titles = { lobby: 'Lobby', teams: 'Team settings', match: 'Match settings', loadout: 'Customize' }; $('panel-title').textContent = titles[this.open];
     const body = $('panel-body'), top = body.scrollTop, held = document.activeElement?.dataset?.keep, node = this[this.open + 'Panel'](l); if (node) body.replaceChildren(node); body.scrollTop = top; if (held) body.querySelector(`[data-keep="${held}"]`)?.focus();
   }
   cards(l) {
@@ -53,7 +53,7 @@ export class LobbyUI {
     if (!this.solo) for (let i = list.length; i < list.length + free && i < 8; i++) { const t = el('div', 'tag invite'); t.dataset.spot = i; t.append(el('small', '', 'Invite a friend'), button('plus', '+', () => this.show('lobby'))); t.lastChild.setAttribute('aria-label', 'Invite a friend'); out.push(t); }
     box.replaceChildren(...out); this.place();
   }
-  place() { this.stage.shift = this.open === 'lobby' ? 1 : 0; const wall = this.open === 'lobby' ? $('panel').getBoundingClientRect().right + 40 : $('cards').getBoundingClientRect().right + 30; for (const t of $('tags').children) { const [x, y] = this.stage.above(+t.dataset.spot, t.classList.contains('invite') ? 1.15 : 1.94); t.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; t.style.visibility = x < wall ? 'hidden' : ''; } }
+  place() { const by = this.open === 'lobby' || this.open === 'loadout'; this.stage.shift = by ? 1 : 0; const wall = by ? $('panel').getBoundingClientRect().right + 40 : $('cards').getBoundingClientRect().right + 30; for (const t of $('tags').children) { const [x, y] = this.stage.above(+t.dataset.spot, t.classList.contains('invite') ? 1.15 : 1.94); t.style.transform = `translate(${x}px, ${y}px) translate(-50%, -100%)`; t.style.visibility = x < wall ? 'hidden' : ''; } }
   lineup(l = this.l) { const me = this.mine(); return [me, ...l.members.filter(m => m !== me && m.team === me?.team), ...l.members.filter(m => m !== me && m.team !== me?.team)].filter(Boolean); }
 
   // ---- Lobby: the code, who is here, and joining someone else

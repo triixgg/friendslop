@@ -106,4 +106,4 @@ npm test
 
 `npm run build:solo` writes `dist/`, a static bots-only version that runs the match inside the page. It's for quick testing; playing with friends needs the server.
 
-Lettering is Barlow Condensed by The Barlow Project Authors (SIL Open Font License 1.1).
+Lettering is Saira and Saira Semi Condensed by The Saira Project Authors (SIL Open Font License 1.1). The logo, crown and paint in `client/assets/brand` come from the project owner's own artwork.

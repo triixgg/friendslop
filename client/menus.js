@@ -1,6 +1,7 @@
 import { WEAPONS, PRIMARIES, SECONDARIES } from '../shared/weapons.js';
 import { HITS, sfx } from './audio.js';
 import { SIGHTS } from './models.js';
+import { SKINS } from './skin.js';
 import { ACTIONS, SCALES, BASE, bind, cm360, keyName, resetAll, resetBinds, save, settings } from './settings.js';
 import { $, el } from './hud.js';
 import { input } from './input.js';
@@ -18,7 +19,7 @@ const TABS = {
   Video: ['M3 5h18v11H3zM8 20h8M12 16v4', [
     H('Display'), S('fov', 'Field of view', 70, 125, 1, '°', 'How wide you see. Higher shows more to the sides and makes everything look smaller and faster.'), T('adsFov', 'Zoom in when aiming', 'Narrows the view when you aim down sights. The sniper scope always zooms.'),
     H('Graphics'), S('renderScale', 'Render scale', .4, 1.5, .05, '×', 'Resolution the game draws at. Lower this first if the game feels slow.'), T('autoScale', 'Automatic resolution', 'Draws a little smaller when the game can’t keep up 55 frames a second, so it stays smooth. Turn it off to always use the full render scale.'), P('detail', 'Graphics quality', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], 'High has everything: soft contact shadows, glow, reflections and realistic materials. Medium leaves out the contact shadows. Low keeps the same walls and cover but draws much less. Applies from the next match.'), T('shadows', 'Shadows', 'Shadows cast by the map.'), T('antialias', 'Antialiasing', 'Smooths jagged edges. Takes effect after reloading the page.'),
-    H('Camera and gun'), S('bob', 'Weapon bob', 0, 1, .05, '', 'How much the gun moves with your steps.')]],
+    H('Camera and gun'), S('bob', 'Weapon bob', 0, 1, .05, '', 'How much the gun moves with your steps.'), T('camo', 'Gun camos', 'Off gives every gun of yours its default look. While it is on, you pick a camo for each gun under Customize: Crown in your team’s color, Matte black or Ice white.')]],
   HUD: ['M4 5h16v14H4zM4 9h16M8 13h4', [H('On screen'), T('dmgNumbers', 'Enemy health and damage', 'Shows a health bar and running damage beside anyone you hit.'), T('showFps', 'FPS and ping', 'Frame rate and connection delay in the bottom right corner.'),
     H('Minimap'), T('mapShow', 'Show the minimap', 'The map in the top left corner. Attackers see the planted bomb on it. Defenders see it once they have looked at it from within 10 metres.'), { ...S('mapZoom', 'Zoom', 1, 10, .5, '×', '1 shows the whole map. 10 shows only the few metres around you.'), when: s => s.mapShow }, { ...T('mapCenter', 'Keep me in the middle', 'On, the map slides under you and you stay in the middle. Off, the map stays still and you move across it; it only moves on when you get near the edge.'), when: s => s.mapShow }, { ...T('mapTurn', 'Turn with my view', 'The map turns so that up is always the way you are looking.'), when: s => s.mapShow && s.mapCenter }]],
   Sensitivity: ['M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6zM12 3v6', [
@@ -104,7 +105,9 @@ export function drawLoadout(box, onPick) {
   const col = (ids, key, title) => { const d = el('div', 'guns'); d.append(el('h3', '', title)); for (const id of ids) { const w = WEAPONS[id], b = el('button', settings[key] === id ? 'gun on' : 'gun'); b.append(el('b', '', w.name), el('small', '', `${w.kind} · ${w.pellets > 1 ? w.pellets + '×' : ''}${w.dmg} dmg · ${w.rpm} rpm · ${w.mag} rounds`)); b.setAttribute('aria-pressed', settings[key] === id); b.onclick = () => { settings[key] = id; save(); onPick(); drawLoadout(box, onPick); }; d.append(b); }
     const id = settings[key];
     if (!WEAPONS[id].scope) { const r = el('div', 'inline sights'); r.append(el('span', '', `${WEAPONS[id].name} sight`)); for (const [k, t] of SIGHTS) { const b = el('button', settings.sights[id] === k ? 'on' : '', t); b.setAttribute('aria-pressed', settings.sights[id] === k); b.onclick = () => { settings.sights[id] = k; save(); drawLoadout(box, onPick); }; r.append(b); } d.append(r); }
+    if (!settings.camo) return d; const k = el('div', 'inline sights skins'); k.append(el('span', '', `${WEAPONS[id].name} camo`)); for (const [v, t] of SKINS) { const b = el('button', settings.skins[id] === v ? 'on' : '', t); b.dataset.skin = v; b.setAttribute('aria-pressed', settings.skins[id] === v); b.onclick = () => { settings.skins[id] = v; save(); onPick(); drawLoadout(box, onPick); }; k.append(b); } if (Object.values(settings.skins).some(v => v !== settings.skins[id])) { const all = el('button', 'link', 'Use on every gun'); all.onclick = () => { for (const g in settings.skins) settings.skins[g] = settings.skins[id]; save(); onPick(); drawLoadout(box, onPick); }; k.append(all); } d.append(k);
     return d;
   };
-  box.replaceChildren(col(PRIMARIES, 'primary', 'Primary'), col(SECONDARIES, 'secondary', 'Secondary'));
+  const camo = el('div', 'row set camo'), pair = el('div', 'control'); camo.append(el('span', '', 'Gun camos'), pair); for (const [v, t] of [[true, 'On'], [false, 'Off']]) { const b = el('button', settings.camo === v ? 'on' : '', t); b.dataset.camo = v; b.setAttribute('aria-pressed', settings.camo === v); b.setAttribute('aria-label', `Gun camos: ${t}`); b.onclick = () => { settings.camo = v; save(); onPick(); drawLoadout(box, onPick); }; pair.append(b); }
+  box.replaceChildren(camo, col(PRIMARIES, 'primary', 'Primary'), col(SECONDARIES, 'secondary', 'Secondary'));
 }

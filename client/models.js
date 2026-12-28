@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { gunModel } from './gunmodels.js';
+import { wear } from './skin.js';
 import { buildGun, buildOptic, OPTIC_HEIGHT, OPTIC_SIZE } from './arsenal.js';
 
 export const SIGHTS = [['iron', 'Iron sights'], ['holo', 'Holo'], ['dot', 'Red dot']];
-/** kind: 'iron', 'holo' or 'dot'. The sniper always uses its scope. Guns point down -z, grip near the origin. */
-export function gun(id, kind = 'iron', lite = false) {
+/** kind: 'iron', 'holo' or 'dot'. The sniper always uses its scope. camo: from camoOf in skin.js, or null for the gun's own look. Guns point down -z, grip near the origin. */
+export function gun(id, kind = 'iron', lite = false, camo = null) {
   if (id === 2) kind = 'iron';
-  const g = gunModel(id, kind !== 'iron', lite) ?? buildGun(id, kind === 'iron', lite);
+  const g = gunModel(id, kind !== 'iron', lite) ?? buildGun(id, kind === 'iron', lite); if (camo !== null) wear(g, id, camo);
   if (kind !== 'iron') {
     const [top, f, size] = g.userData.rail, k = size * OPTIC_SIZE[kind], o = buildOptic(kind), y = top + OPTIC_HEIGHT[kind] * k;
     o.scale.setScalar(k); o.position.set(0, y, -f); g.add(o); g.userData.sight = y; g.userData.aimMark = o.userData.mark; if (id < 5) g.userData.aimZ = f - .245; // every optic sits the same distance from the eye
   }
-  g.userData.kind = kind; return g;
+  g.userData.kind = kind; g.userData.camo = camo; return g;
 }
 
 export function label(text, color) {

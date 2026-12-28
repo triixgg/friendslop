@@ -11,6 +11,7 @@ import { Stage } from './stage.js';
 import { sfx, wake } from './audio.js';
 import { loadRunner, setTeamColors } from './character.js';
 import { loadGunModels } from './gunmodels.js';
+import { skinBits } from './skin.js';
 import { surfacesReady } from './surfaces.js';
 
 surfacesReady();
@@ -31,7 +32,8 @@ function keepRule(key, value) { const r = pairMap({ ...lobby.rules, [key]: value
 function say(text, stay) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(say.t); if (!stay) say.t = setTimeout(() => { t.hidden = true; }, 4500); }
 function show(s) { screen = s; $('lobby').hidden = s !== 'lobby'; $('hud').hidden = s !== 'game'; $('pause').hidden = true; if (s !== 'game') { hud.reset(); if (input.active) unlock(); stage?.resize(); ui.draw(); } }
 function pause(on) { $('pause').hidden = !on; if (on) { $('pause-host').hidden = lobby?.host !== me; drawLoadout($('pause-loadout'), sendLoadout); } }
-const sendLoadout = () => net.send({ t: 'loadout', a: settings.primary, b: settings.secondary });
+const sendLoadout = () => net.send({ t: 'loadout', a: settings.primary, b: settings.secondary, s: camo = skinBits() });
+let camo = null;
 let held = null;                                               // messages that came in while the match was still loading
 const toGame = k => (...a) => { if (held) held.push([k, a]); else game?.[k](...a); };
 function endGame() { held = null; game?.dispose(); game = null; }
@@ -83,7 +85,7 @@ Object.assign(net.on, {
   close: () => { const code = lobby && lobby.host !== me ? lobby.code : null; endGame(); lobby = null; ui.update(null, null); show('lobby'); say('Lost connection to the server. Trying again…', true); retry = setTimeout(() => connect(code), 2000); },
 });
 let rs = settings.renderScale + '|' + settings.shadows;
-onSettings(s => { const k = s.renderScale + '|' + s.shadows; if (k !== rs) { rs = k; if (game) game.resize(); else stage?.resize(); } });
+onSettings(s => { if (camo !== null && camo !== skinBits()) sendLoadout(); const k = s.renderScale + '|' + s.shadows; if (k !== rs) { rs = k; if (game) game.resize(); else stage?.resize(); } });
 addEventListener('resize', () => { if (game) game.resize(); else { stage?.resize(); ui.place(); } });
 addEventListener('beforeunload', e => { if (game) e.preventDefault(); });
 let count = 0;

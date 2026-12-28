@@ -31,3 +31,7 @@ test('a new lobby starts with the rules its host used last time, and ignores non
   assert.deepEqual([r.map, r.mode, r.size, r.time, r.health, r.color0, r.fillBots, r.speed, r.bogus], ['switchyard', 'snd', 4, 'night', 400, '#112233', true, 100, undefined]);
   assert.equal(open({ map: 'switchyard', mode: 'tdm' }).map, 'floodgate', 'a map and mode that do not go together'); for (const bad of [null, 5, 'x', [], undefined]) assert.equal(open(bad).size, 2);
 });
+test('everyone sees which camo each player picked, and junk is ignored', () => {
+  const [a, b] = group('Ann', 'Bo'), seen = () => b.last('lobby').members.find(m => m.name === 'Ann').skin; b.got = [];
+  a.say({ t: 'loadout', a: 1, b: 5, s: 0b111001 }); assert.equal(seen(), 0b111001); a.say({ t: 'loadout', a: 1, b: 5, s: 'x' }); assert.equal(seen(), 0); a.say({ t: 'loadout', a: 1, b: 5, s: 2 ** 20 + 1 }); assert.equal(seen(), 1, 'only seven guns');
+});

@@ -18,19 +18,20 @@ export const DEFAULTS = {
   name: '', rules: {}, // rules: what you last picked as host, used for your next lobby
   sensX: 1.5, sensY: 1.5, linkSens: true, adsSens: 1, scopeSens: 1, adsScale: 'fov', invertY: false, rawInput: true, dpi: 800,
   adsMode: 'hold', crouchMode: 'hold', sprintMode: 'auto',
-  fov: 103, adsFov: true, renderScale: 1, autoScale: true, shadows: true, detail: 'high', antialias: true, bob: 0.6, showFps: true, dmgNumbers: true, mapShow: true, mapZoom: 5, mapCenter: true, mapTurn: false,
+  fov: 103, adsFov: true, renderScale: 1, autoScale: true, shadows: true, detail: 'high', antialias: true, bob: 0.6, camo: true, showFps: true, dmgNumbers: true, mapShow: true, mapZoom: 5, mapCenter: true, mapTurn: false,
   crossColor: '#ffffff', crossSize: 6, crossGap: 4, crossWidth: 2, crossDot: false, crossOutline: true, crossSpread: true,
   volume: 0.6, gunsMine: 1, gunsFar: 1, stepsMine: 1, stepsFar: 1, blasts: 1, moves: 1, alerts: 1, hurtVolume: 1, killVolume: 0.8, menuVolume: 0.6, hitVolume: 0.8, hitSound: 'tok',
   primary: 1, secondary: 5, reticle: '#ff4a3d', reticleSize: 1,
   sights: { 0: 'holo', 1: 'dot', 3: 'iron', 4: 'holo', 5: 'iron', 6: 'iron' },
+  skins: { 0: 'crown', 1: 'crown', 2: 'crown', 3: 'crown', 4: 'crown', 5: 'crown', 6: 'crown' },
 };
 const KEY = 'friendslop.settings.v1';
 const defBinds = () => Object.fromEntries(ACTIONS.map(a => [a.id, [a.def[0] ?? null, a.def[1] ?? null]]));
 
-export const settings = { ...DEFAULTS, sights: { ...DEFAULTS.sights }, binds: defBinds() };
+export const settings = { ...DEFAULTS, sights: { ...DEFAULTS.sights }, skins: { ...DEFAULTS.skins }, binds: defBinds() };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-  for (const k of Object.keys(DEFAULTS)) if (typeof saved[k] === typeof DEFAULTS[k]) settings[k] = k === 'sights' ? { ...DEFAULTS.sights, ...saved.sights } : saved[k];
+  for (const k of Object.keys(DEFAULTS)) if (typeof saved[k] === typeof DEFAULTS[k]) settings[k] = k === 'sights' || k === 'skins' ? { ...DEFAULTS[k], ...saved[k] } : saved[k];
   for (const a of ACTIONS) if (Array.isArray(saved.binds?.[a.id])) settings.binds[a.id] = saved.binds[a.id].slice(0, 2);
 } catch { /* unreadable settings fall back to defaults */ }
 
@@ -41,7 +42,7 @@ export function save() {
   for (const fn of listeners) fn(settings);
 }
 export function resetBinds() { settings.binds = defBinds(); save(); }
-export function resetAll() { const { name, rules } = settings; Object.assign(settings, DEFAULTS, { name, rules, sights: { ...DEFAULTS.sights } }); resetBinds(); }
+export function resetAll() { const { name, rules } = settings; Object.assign(settings, DEFAULTS, { name, rules, sights: { ...DEFAULTS.sights }, skins: { ...DEFAULTS.skins } }); resetBinds(); }
 
 /** Bind an input to an action slot, taking it off whatever used it before. Returns that action's label. */
 export function bind(id, slot, code) {

@@ -322,7 +322,7 @@ export class Match {
   state(team = 0) {
     return { ...(this.rules.mode === 'snd' ? { att: this.attackers(), why: this.why, bomb: this.bombFor(team) } : {}), t: 'state', phase: this.phase, left: this.phaseEnd == null ? null : Math.max(0, this.phaseEnd - this.now), score: this.score, round: this.round,
       winner: this.winner, roundWinner: this.roundWinner,
-      players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, bot: !!p.bot, k: p.kills, d: p.deaths, dmg: p.dmg, ping: p.ping, alive: !!p.s.alive })) };
+      players: [...this.players.values()].map(p => ({ id: p.id, name: p.name, team: p.team, bot: !!p.bot, skin: p.loadout[2] ?? 0, k: p.kills, d: p.deaths, dmg: p.dmg, ping: p.ping, alive: !!p.s.alive })) };
   }
   startInfo() { return { t: 'start', rules: this.rules }; }
 

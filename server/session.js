@@ -23,7 +23,7 @@ export function handle(conn, m) {
     case 'name': lobby?.rename(member, cleanName(m.name)); break;
     case 'newcode': lobby?.newCode(member); break;
     case 'rule': lobby?.setRule(member, m.key, m.value); break;
-    case 'loadout': lobby?.setLoadout(member, m.a, m.b); break;
+    case 'loadout': lobby?.setLoadout(member, m.a, m.b, m.s); break;
     case 'kick': lobby?.kick(member, m.id); break;
     case 'start': lobby?.start(member); break;
     case 'stop': lobby?.stop(member); break;

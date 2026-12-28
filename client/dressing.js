@@ -3,13 +3,13 @@
 import * as THREE from 'three';
 import { signSheet, posterSheet, plantSheet, markSheet, facadeGlow, facadeSheet, picture } from './surfaces.js';
 import { detail } from './details.js';
-import { buildings, flagSheet, hip, stadium } from './arena.js';
+import { buildings, flagSheet, crownSheet, hip, stadium } from './arena.js';
 
 const IRON = 0x3a4148, BRASS = 0xc9a45c, WHITE = 0xe9e2d2;
 /** add(tex, colour, [x0,x1,y0,y1,z0,z1]) puts a small box in the shared meshes. inside(x,y,z) asks if a point is in something solid. */
 export function dress(map, { add, poly, blob, inside, root, low }) {
   let seed = 1; for (const c of map.id) seed = seed * 31 + c.charCodeAt(0) & 0xffffff; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, R = (a, b) => a + rnd() * (b - a), pick = l => l[Math.floor(rnd() * l.length)];
-  const [BX, BZ] = map.bounds, solids = map.solids.filter(s => !s.clip), sheets = { sign: sheet(), poster: sheet(), plant: sheet(), mark: sheet(), wall: sheet(), mural: sheet(), flag: sheet() }, outdoor = !map.indoor && !map.roof, level = (x, z) => map.ground ? map.ground(z) : 0;
+  const [BX, BZ] = map.bounds, solids = map.solids.filter(s => !s.clip), sheets = { sign: sheet(), poster: sheet(), plant: sheet(), mark: sheet(), wall: sheet(), mural: sheet(), flag: sheet(), crown: sheet() }, outdoor = !map.indoor && !map.roof, level = (x, z) => map.ground ? map.ground(z) : 0;
 
   // Door and window surrounds, both sides of the wall
   for (const o of map.openings) for (const side of [-1, 1]) {
@@ -100,6 +100,7 @@ export function dress(map, { add, poly, blob, inside, root, low }) {
   const paint = o => low ? new THREE.MeshLambertMaterial(o) : new THREE.MeshStandardMaterial({ roughness: .85, ...o });
   const make = (sh, mat, receive = true) => { if (!sh.p.length) return; const m = new THREE.Mesh(sh.geometry(), mat); m.receiveShadow = receive; m.matrixAutoUpdate = false; root.add(m); };
   if (picture('mural')) make(sheets.mural, paint({ map: picture('mural') })); make(sheets.flag, paint({ map: flagSheet(), side: THREE.DoubleSide }));
+  make(sheets.crown, paint({ map: crownSheet(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   make(sheets.sign, paint({ map: signSheet() })); make(sheets.poster, paint({ map: posterSheet() })); make(sheets.mark, paint({ map: markSheet(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   make(sheets.plant, paint({ map: plantSheet(), alphaTest: .45, side: THREE.DoubleSide })); make(sheets.wall, paint({ map: facadeSheet(), vertexColors: true, side: THREE.DoubleSide, ...(map.night ? { emissive: 0xffffff, emissiveMap: facadeGlow(), emissiveIntensity: .9 } : {}) }), false);
 }

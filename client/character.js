@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { gun, label } from './models.js';
 import { frag } from './arsenal.js';
+import { camoFrom, tint } from './skin.js';
 import { loadFile } from './gunmodels.js';
 
 const BAKED = [0x2fb8a6, 0xf0923e];                             // the two suit colours the model file comes with
 export const TEAM_COLORS = [...BAKED];
 /** Dress both teams in these colours, given as '#rrggbb'. */
 export function setTeamColors(...list) {
-  list.forEach((c, i) => { TEAM_COLORS[i] = parseInt(c.slice(1), 16); }); model?.materials.forEach((m, i) => { if (m.team !== TEAM_COLORS[i]) dye(m, i); });
+  list.forEach((c, i) => { TEAM_COLORS[i] = parseInt(c.slice(1), 16); tint(i, TEAM_COLORS[i]); }); model?.materials.forEach((m, i) => { if (m.team !== TEAM_COLORS[i]) dye(m, i); });
 }
 /** The file's two textures differ only where the suit is, and by how much says how strongly each pixel is dyed. So any other colour can be worked out from them. */
 let suits = null;
@@ -172,7 +173,7 @@ export class Character {
 
     if (flags.frag) { this.hold.position.set(this.lx * .35 + .3, neckY + .1, neckZ - .2); this.hold.rotation.set(e.pitch * .6 + .25, .1, -.2); } // up beside the head, ready to throw
     if (job) { this.hold.position.set(.05, neckY - .22, neckZ + .2); this.hold.rotation.set(.5, Math.PI / 2, 0, 'YXZ'); this.hold.rotation.order = 'XYZ'; } // the gun hangs across the back
-    const held = flags.frag ? 'frag' : e.weapon; if (held !== this.weapon) { this.weapon = held; this.hold.clear(); const g = held === 'frag' ? frag(true) : gun(e.weapon, 'iron', true); if (held === 'frag') g.scale.setScalar(1.45); // a little large, so it reads from across the street
+    const held = flags.frag ? 'frag' : e.weapon, skin = camoFrom(this.skins, e.weapon, this.team); if (held !== this.weapon || skin !== this.skin) { this.weapon = held; this.skin = skin; this.hold.clear(); const g = held === 'frag' ? frag(true) : gun(e.weapon, 'iron', true, skin); if (held === 'frag') g.scale.setScalar(1.45); // a little large, so it reads from across the street
       this.hold.add(g); this.gun = g; this.grip = null; }
     if (this.mesh) { this.mesh.geometry = flags.far ? model.far : model.geometry; this.pose(e, { run, air, sl, low, dx, dz, reach: reachOut, bounce }); }
     this.bubble.visible = !!flags.shield; this.bubble.position.y = e.h / 2; this.bubble.scale.set(.6, e.h * .62, .6);

@@ -1,5 +1,6 @@
 // Everything flat that goes on walls and floors: scanned materials from client/assets/tex, plus signs, plants and marks drawn in code.
 import * as THREE from 'three';
+import { logoReady } from './brand.js';
 import { textureUrl } from './modelfiles.js';
 const N = 512;
 let seed = 1; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, R = (a, b) => a + rnd() * (b - a);
@@ -40,7 +41,7 @@ export function tint(kind, hex) {
 const files = new Map(), cache = new Map(), loader = new THREE.TextureLoader();
 const load = name => { if (!files.has(name)) files.set(name, (async () => { try { return await loader.loadAsync(await textureUrl(name)); } catch { console.warn(`Could not load ${name}`); return null; } })()); return files.get(name); };
 /** Fetches every picture once. Matches wait for it, so walls never pop in half-way. */
-export const surfacesReady = () => Promise.all([...Object.keys(KINDS).flatMap(k => ['c', 'n'].map(async p => { const t = await load(`${k}-${p}.webp`); if (!t || cache.has(k + p)) return; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (p === 'c') t.colorSpace = THREE.SRGBColorSpace; cache.set(k + p, t); })),
+export const surfacesReady = () => Promise.all([logoReady(), ...Object.keys(KINDS).flatMap(k => ['c', 'n'].map(async p => { const t = await load(`${k}-${p}.webp`); if (!t || cache.has(k + p)) return; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (p === 'c') t.colorSpace = THREE.SRGBColorSpace; cache.set(k + p, t); })),
   ...['clouds', 'mural'].map(async n => { const t = await load(n + '.webp'); if (!t) return; t.wrapS = THREE.RepeatWrapping; t.colorSpace = n === 'mural' ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; if (n === 'clouds') { t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; } cache.set(n, t); })]);
 export const picture = name => cache.get(name) ?? null;
 

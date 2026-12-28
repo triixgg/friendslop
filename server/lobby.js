@@ -51,7 +51,7 @@ export class Lobby {
     this.sync();
   }
   sync() {
-    const msg = { t: 'lobby', code: this.code, host: this.host, rules: this.rules, playing: !!this.match, members: [...this.members.values()].map(({ id, name, team, loadout }) => ({ id, name, team, gun: loadout[0] })) };
+    const msg = { t: 'lobby', code: this.code, host: this.host, rules: this.rules, playing: !!this.match, members: [...this.members.values()].map(({ id, name, team, loadout }) => ({ id, name, team, gun: loadout[0], skin: loadout[2] ?? 0 })) };
     for (const m of this.members.values()) m.conn.send(msg);
   }
 
@@ -82,12 +82,14 @@ export class Lobby {
     } else { this.rules[key] = v; pairMap(this.rules, key); }
     this.sync();
   }
-  setLoadout(m, a, b) {
+  /** skins: the camo on every gun, two bits each. Looks only. */
+  setLoadout(m, a, b, skins) {
     if (!PRIMARIES.includes(a) || !SECONDARIES.includes(b)) return;
-    if (m.loadout[0] === a && m.loadout[1] === b) return;
-    m.loadout = [a, b];
+    skins = Number.isInteger(skins) ? skins & 0x3fff : 0;
+    if (m.loadout[0] === a && m.loadout[1] === b && m.loadout[2] === skins) return;
+    m.loadout = [a, b, skins];
     const p = this.match?.players.get(m.id);
-    if (p) p.loadout = m.loadout; else this.sync();
+    if (p) { p.loadout = m.loadout; this.match.dirty = true; } else this.sync();
   }
   kick(m, id) {
     const target = this.members.get(id);
@@ -127,7 +129,7 @@ export class Lobby {
       for (let n = on.length; n > want && bots.length; n--) M.remove(bots.pop().id);
       for (let n = on.length; n < want && joining === null; n++) {
         const used = new Set([...M.players.values()].map(p => p.name));
-        M.add({ id: this.freeId(), name: BOT_NAMES.find(x => !used.has(x)) ?? 'Bot', team, bot: true, loadout: [PRIMARIES[randomInt(PRIMARIES.length)], SECONDARIES[randomInt(SECONDARIES.length)]] });
+        M.add({ id: this.freeId(), name: BOT_NAMES.find(x => !used.has(x)) ?? 'Bot', team, bot: true, loadout: [PRIMARIES[randomInt(PRIMARIES.length)], SECONDARIES[randomInt(SECONDARIES.length)], [0, 0x1555, 0x2aaa, 0x3fff][randomInt(4)]] });
       }
     }
   }
