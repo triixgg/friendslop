@@ -4,43 +4,52 @@ import { Game } from './game.js';
 import { Hud, $ } from './hud.js';
 import { input, lock, unlock, startFree, edgeTurn, goFullscreen } from './input.js';
 import { onSettings, save, settings } from './settings.js';
-import { closeSettings, drawLoadout, drawLobby, openSettings } from './menus.js';
+import { closeSettings, drawLoadout, openSettings } from './menus.js';
+import { LobbyUI } from './lobby.js';
+import { Stage } from './stage.js';
 import { sfx, wake } from './audio.js';
-import { loadRunner } from './character.js';
+import { loadRunner, setTeamColors } from './character.js';
 import { loadGunModels } from './gunmodels.js';
 import { surfacesReady } from './surfaces.js';
 
-loadGunModels(); loadRunner(); surfacesReady();
+surfacesReady();
 const canvas = $('view'), net = new Net(), hud = new Hud();
-let renderer = null, game = null, me = null, lobby = null, screen = 'home', leaving = false;
+let renderer = null, stage = null, game = null, me = null, lobby = null, screen = 'lobby', visiting = null, retry = 0;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: settings.antialias, powerPreference: 'high-performance', stencil: false });
-  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; stage = new Stage(renderer); stage.resize();
 } catch { say('This browser could not start WebGL. Turn on hardware acceleration in its settings and reload.', true); }
+if (net.solo) document.body.classList.add('solo');
+const ui = new LobbyUI({ send: o => net.send(o), stage: stage ?? { above: () => [0, 0] }, solo: !!net.solo, loadout: () => sendLoadout(), leave: () => leave(),
+  join: code => { visiting = code; net.send({ t: 'join', code, name: settings.name }); },
+  copy: async () => { const url = `${location.origin}/#${lobby.code}`; try { await navigator.clipboard.writeText(url); say('Invite link copied.'); } catch { say('Copy this link: ' + url, true); } } });
+const models = Promise.all([loadGunModels(), loadRunner()]).then(() => { if (lobby) line(); });
 
 function say(text, stay) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(say.t); if (!stay) say.t = setTimeout(() => { t.hidden = true; }, 4500); }
-function show(s) { screen = s; $('home').hidden = s !== 'home'; $('lobby').hidden = s !== 'lobby'; $('hud').hidden = s !== 'game'; $('pause').hidden = true; canvas.hidden = s !== 'game'; if (s !== 'game') { hud.reset(); if (input.active) unlock(); } }
+function show(s) { screen = s; $('lobby').hidden = s !== 'lobby'; $('hud').hidden = s !== 'game'; $('pause').hidden = true; if (s !== 'game') { hud.reset(); if (input.active) unlock(); stage?.resize(); ui.draw(); } }
 function pause(on) { $('pause').hidden = !on; if (on) { $('pause-host').hidden = lobby?.host !== me; drawLoadout($('pause-loadout'), sendLoadout); } }
 const sendLoadout = () => net.send({ t: 'loadout', a: settings.primary, b: settings.secondary });
 let held = null;                                               // messages that came in while the match was still loading
 const toGame = k => (...a) => { if (held) held.push([k, a]); else game?.[k](...a); };
 function endGame() { held = null; game?.dispose(); game = null; }
+/** Puts everyone in the lobby on the stage, you in front. */
+async function line() { await models; if (!lobby || !stage) return; setTeamColors(lobby.rules.color0, lobby.rules.color1); const list = ui.lineup(); if (list.length) stage.set(list, list[0].team); }
 
-async function enter(msg) {
-  wake(); settings.name = $('name').value.trim(); save(); leaving = false;
-  try { await net.connect(); net.send({ ...msg, name: settings.name }); } catch { say('Could not reach the game server. Check that it is running, then try again.'); }
+/** You are always in a lobby: your own, until you join someone else's. */
+async function connect(code) {
+  visiting = code ?? null; clearTimeout(retry);
+  try { await net.connect(); net.send(code ? { t: 'join', code, name: settings.name } : { t: 'create', name: settings.name }); }
+  catch { say('Could not reach the game server. Trying again…', true); retry = setTimeout(() => connect(code), 3000); }
 }
-$('name').value = settings.name;
-if (net.solo) { $('create').textContent = 'Play against bots'; $('solo-note').hidden = false; }
-$('create').onclick = () => enter({ t: 'create' });
-$('join-form').onsubmit = e => { e.preventDefault(); const code = $('join-code').value.trim().toUpperCase(); if (code) enter({ t: 'join', code }); };
-if (location.hash.length > 1) { $('join-code').value = decodeURIComponent(location.hash.slice(1)).toUpperCase().slice(0, 5); $('invited').hidden = false; }
-$('copy').onclick = async () => { const url = `${location.origin}/#${lobby.code}`; try { await navigator.clipboard.writeText(url); say('Invite link copied.'); } catch { say('Copy this link: ' + url, true); } };
-$('start').onclick = () => net.send({ t: 'start' });
-function leave() { leaving = true; net.send({ t: 'leave' }); endGame(); lobby = null; history.replaceState(null, '', location.pathname); show('home'); }
-$('leave').onclick = $('pause-leave').onclick = leave;
+$('name').value = settings.name; $('name').onchange = () => { settings.name = $('name').value.trim(); save(); net.send({ t: 'name', name: settings.name }); };
+$('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('start').onclick = () => { wake(); net.send({ t: 'start' }); };
+function leave() { endGame(); net.send({ t: 'leave' }); lobby = null; history.replaceState(null, '', location.pathname); show('lobby'); connect(); }
+$('pause-leave').onclick = leave;
+$('credits-open').onclick = () => { $('credits').hidden = false; }; $('credits-close').onclick = () => { $('credits').hidden = true; };
 for (const b of document.querySelectorAll('.open-settings')) b.onclick = openSettings;
 for (const b of document.querySelectorAll('.fullscreen')) b.onclick = goFullscreen;
+for (const k of ['pointerdown', 'keydown']) addEventListener(k, wake, { capture: true, once: true }); // browsers only allow sound after a click or key
 $("pause-host").onclick = () => net.send({ t: 'stop' });
 let refused = 0;
 async function resume() {
@@ -53,28 +62,33 @@ input.onUnlock = () => { if (game) pause(true); };
 input.onAction = (id, down) => { if (id === 'scores') { hud.show = down; hud.shown = null; } if (id === 'loadout' && down) unlock(); };
 
 Object.assign(net.on, {
-  joined: m => { me = m.id; if (net.solo) net.send({ t: 'rule', key: 'fillBots', value: true }); else history.replaceState(null, '', '#' + m.code); sendLoadout(); show('lobby'); drawLoadout($('loadout'), sendLoadout); },
-  lobby: m => { lobby = m; if (screen === 'lobby') drawLobby(m, me, o => net.send(o)); },
+  joined: m => {
+    me = m.id; $('toast').hidden = true; if (net.solo) net.send({ t: 'rule', key: 'fillBots', value: true }); if (visiting) { history.replaceState(null, '', '#' + m.code); ui.typed = ''; ui.asking = false; } else if (location.hash) history.replaceState(null, '', location.pathname);
+    visiting = null; sendLoadout(); if (!game) show('lobby');
+  },
+  lobby: m => { lobby = m; if (location.hash.length > 1) history.replaceState(null, '', '#' + m.code); ui.update(m, me); if (!game) line(); },
   start: async m => {
-    if (!renderer) return; endGame(); closeSettings(); show('game'); hud.reset(); const queue = held = [], waiting = setTimeout(() => say('Loading the map…', true), 400);
+    if (!renderer) return; endGame(); closeSettings(); ui.show(null); show('game'); hud.reset(); const queue = held = [], waiting = setTimeout(() => say('Loading the map…', true), 400);
     await Promise.race([surfacesReady(), new Promise(r => setTimeout(r, 15000))]); clearTimeout(waiting); $('toast').hidden = true; if (held !== queue) return;
     game = new Game(renderer, net, hud, me, m.rules); held = null; for (const [k, a] of queue) game[k](...a);
     if (!(await lock(canvas))) pause(true);
   },
-  over: () => { endGame(); show('lobby'); drawLoadout($('loadout'), sendLoadout); if (lobby) drawLobby(lobby, me, o => net.send(o)); },
-  left: m => { endGame(); lobby = null; history.replaceState(null, '', location.pathname); show('home'); say(m.text); },
-  error: m => say(m.text),
+  over: () => { endGame(); show('lobby'); line(); },
+  left: m => { endGame(); lobby = null; history.replaceState(null, '', location.pathname); show('lobby'); connect().then(() => setTimeout(() => say(m.text), 300)); },
+  error: m => { say(m.text); if (m.join) { visiting = null; if (!lobby) connect().then(() => setTimeout(() => say(m.text), 300)); } },
   spawn: toGame('spawn'), snap: toGame('snap'), state: toGame('setState'), ev: m => toGame('events')(m.l), hit: toGame('hit'), hurt: toGame('hurt'),
-  close: () => { if (!lobby) return; endGame(); const code = lobby.code; lobby = null; show('home'); $('join-code').value = code; if (!leaving) say('Lost connection to the server. Your code is still filled in if you want to rejoin.'); },
+  close: () => { const code = lobby && lobby.host !== me ? lobby.code : null; endGame(); lobby = null; ui.update(null, null); show('lobby'); say('Lost connection to the server. Trying again…', true); retry = setTimeout(() => connect(code), 2000); },
 });
 let rs = settings.renderScale + '|' + settings.shadows;
-onSettings(s => { const k = s.renderScale + '|' + s.shadows; if (k !== rs) { rs = k; game?.resize(); } });
-addEventListener('resize', () => game?.resize());
+onSettings(s => { const k = s.renderScale + '|' + s.shadows; if (k !== rs) { rs = k; if (game) game.resize(); else stage?.resize(); } });
+addEventListener('resize', () => { if (game) game.resize(); else { stage?.resize(); ui.place(); } });
 addEventListener('beforeunload', e => { if (game) e.preventDefault(); });
 let count = 0;
-(function loop() {
-  requestAnimationFrame(loop); if (!game) return;
-  const now = performance.now(); edgeTurn(Math.min(.05, (now - (loop.t ?? now)) / 1000)); game.ease((now - (loop.t ?? now)) / 1000); loop.t = now; game.frame(now);
+(function loop(at) {
+  requestAnimationFrame(loop); const now = at ?? performance.now(), dt = Math.max(0, (now - (loop.t ?? now)) / 1000); loop.t = now; // the screen's own clock: steadier than asking for the time
+  if (!game) { if (stage && screen === 'lobby' && !document.hidden) { stage.frame(dt); ui.place(); } return; }
+  edgeTurn(Math.min(.05, dt)); game.ease(dt); game.frame(now);
   const st = game.state; if (st?.phase === 'countdown') { const n = Math.ceil((st.left - (performance.now() - game.stateAt)) / 1000); if (n !== count && n > 0 && n <= 3) sfx.beep(false); count = n; }
 })();
-window.__game = () => game;                                   // handy from the console, and used by the browser test
+connect(location.hash.length > 1 ? decodeURIComponent(location.hash.slice(1)).toUpperCase().slice(0, 5) : null);
+window.__game = () => game; window.__net = net; window.__ui = ui;  // handy from the console, and used by the browser test

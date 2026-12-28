@@ -138,8 +138,9 @@ export class Character {
     if (this.stand) { this.root.remove(this.stand); this.stand.geometry.dispose(); this.stand.material.dispose(); this.stand = null; }
   }
   set(k, at, along, front) { return frame(this.bones[k].matrix, at, along, front); }
-  /** flags: { ground, slide, shield, vx, vz } with the velocity in world space */
+  /** flags: { ground, slide, shield, vx, vz, work: { at, grip } } with the velocity in world space; work is the bomb they have their hands on */
   update(e, dt, speed, flags) {
+    const job = flags.work; if (job) e = { ...e, pitch: -.75 }; this.job = job; // kneeling over the bomb: look at it, not where the aim points
     const r = this.root, k = q => 1 - Math.exp(-q * dt); r.position.set(e.x, e.y, e.z); r.rotation.y = e.yaw;
     // Which way are the legs going, seen from the body? x is right, z is back.
     const s = Math.sin(e.yaw), c = Math.cos(e.yaw), vx = (flags.vx ?? 0) * c - (flags.vz ?? 0) * s, vz = (flags.vx ?? 0) * s + (flags.vz ?? 0) * c, v = Math.hypot(vx, vz);
@@ -163,6 +164,7 @@ export class Character {
     this.aim += ((flags.ads ? 1 : 0) - this.aim) * k(14); const up = this.aim, y = lerp(READY[1], GRIP[1], up); this.hold.position.y += y; this.hold.rotation.x -= .1 * (1 - up); this.hold.rotation.y = .1 * (1 - up);
     this.hold.translateX(lerp(READY[0], GRIP[0], up)).translateZ(lerp(READY[2], GRIP[2], up) + (e.weapon === 3 ? .055 : e.weapon === 4 ? .075 : 0)); // the pump and the machine gun are a long reach
 
+    if (job) { this.hold.position.set(.05, neckY - .22, neckZ + .2); this.hold.rotation.set(.5, Math.PI / 2, 0, 'YXZ'); this.hold.rotation.order = 'XYZ'; } // the gun hangs across the back
     if (e.weapon !== this.weapon) { this.weapon = e.weapon; this.hold.clear(); const g = gun(e.weapon, 'iron', true); this.hold.add(g); this.gun = g; this.grip = null; }
     if (this.mesh) { this.mesh.geometry = flags.far ? model.far : model.geometry; this.pose(e, { run, air, sl, low, dx, dz, reach: reachOut, bounce }); }
     this.bubble.visible = !!flags.shield; this.bubble.position.y = e.h / 2; this.bubble.scale.set(.6, e.h * .62, .6);
@@ -176,7 +178,7 @@ export class Character {
     const nod = e.pitch * .75; this.set('head', MID.set(this.lx * .4 + .018 * this.aim, e.h - .262 + bounce * .4, NECK.z - .03), A.set(-this.lx * .25 - .15 * this.aim, -Math.cos(nod), Math.sin(nod)), H1.set(.05, Math.sin(nod), -Math.cos(nod))); // cheek down on the stock
 
     // Arms: both hands go to the gun, elbows down and out.
-    this.grip ??= gripOf(this.gun, e.weapon); this.hold.updateMatrix(); for (const [s, side] of SIDES) setArm(bones, s, T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix), this.hold.matrix, this.grip[s], POLE.set(side * lerp(side < 0 ? .8 : 1.1, side < 0 ? .5 : .75, this.aim), -1, .25));
+    this.grip ??= gripOf(this.gun, e.weapon); this.hold.updateMatrix(); let at = this.hold.matrix, grip = this.grip; if (this.job) { this.root.updateMatrix(); at = WORK.copy(this.root.matrix).invert().multiply(this.job.at); grip = this.job.grip; } for (const [s, side] of SIDES) setArm(bones, s, T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix), at, grip[s], POLE.set(side * lerp(side < 0 ? .8 : 1.1, side < 0 ? .5 : .75, this.aim), -1, .25));
 
     // Legs: put each foot somewhere, then solve the knee.
     const hs = Math.sin(hips), hc = Math.cos(hips), fx = -hs, fz = -hc; // where the hips point
@@ -195,7 +197,7 @@ export class Character {
   }
   dispose() { this.skeleton?.dispose(); this.bubble.geometry.dispose(); this.bubble.material.dispose(); if (this.stand) { this.stand.geometry.dispose(); this.stand.material.dispose(); } if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); } }
 }
-const POINT = V(), SIDES = [['L', -1], ['R', 1]], GRIP = [.075, -.01, -.2], READY = [.11, -.18, -.19]; // at the shoulder while aiming, otherwise lower across the chest with both elbows bent
+const WORK = new THREE.Matrix4(), POINT = V(), SIDES = [['L', -1], ['R', 1]], GRIP = [.075, -.01, -.2], READY = [.11, -.18, -.19]; // at the shoulder while aiming, otherwise lower across the chest with both elbows bent
 
 /* How a gun is held, in the gun's own space: x right, y up, -z forward.
    palm: middle of the palm · along: wrist to knuckles · face: where the palm looks · fingers: how far each part of each finger is bent, index finger first · thumb: where it points
@@ -227,13 +229,20 @@ export function gripOf(g, id) {
   const inside = (x, y) => y > low - FLESH && x < Math.max(at(far, y), at(far, y + .004), at(far, y - .004)) + FLESH;
   const hold = { R: { ...TRIGGER, fingers: fist(1.25, 1.35, BESIDE) }, L: close({ palm: palm.toArray(), along: along.toArray(), face: face.toArray(), under: under.toArray(), thumb: rest.normalize().toArray() }, inside) }; grips.set(id, hold); return hold;
 }
+/** Hands on the bomb, in the bomb's own space (its front is towards you, +z). carry: held by both sides. type: one steadies it, the other works the keypad. */
+const CARRY = { L: { palm: [-.245, .05, .02], along: [.1, -.12, -1], face: [1, .06, .08], fingers: fist(.6, 1), thumb: [.3, .75, -.6] }, R: { palm: [.245, .05, .02], along: [-.1, -.12, -1], face: [-1, .06, .08], fingers: fist(.6, 1), thumb: [-.3, .75, -.6] } };
+const TYPE = { palm: [-.035, .235, .125], along: [-.16, -.5, -.85], face: [.05, -.86, .5], fingers: [[.25, .35, .25], ...fist(1.15, 1.2).slice(1)], thumb: [-.75, -.35, -.55] };
+export function bombGrip(typing, tap, side = 0) {
+  if (!typing) return CARRY; const m = (a, b) => a.map((v, i) => Array.isArray(v) ? m(v, b[i]) : lerp(v, b[i], typing)), R = {}; for (const k in TYPE) R[k] = m(CARRY.R[k], TYPE[k]);
+  R.palm = [R.palm[0] + side * .03 * typing, R.palm[1] - tap * .035 * typing, R.palm[2] - tap * .012 * typing]; return { L: CARRY.L, R };
+}
 const LONG = V();
 const put = (bones, k, at, along, front) => frame(bones[k].matrix, at, along, front);
 /** Poses one arm so its hand holds the gun whose matrix is h. */
-export function setArm(bones, s, from, h, g, pole, long = 1) {
+export function setArm(bones, s, from, h, g, pole, long = 1, sleeve = 1) {
   HAND.set(...g.along).transformDirection(h); PALM.set(...g.face).transformDirection(h); PALM.addScaledVector(HAND, -PALM.dot(HAND)).normalize();
-  POINT.set(...g.palm).applyMatrix4(h).addScaledVector(HAND, -.045); reach(from, POINT, model.upper, model.lower * long, pole, 1);
-  put(bones, 'upper' + s, from, D1, H1); put(bones, 'lower' + s, MID, D2, H2.normalize()).scale(LONG.set(1, long, 1));
+  POINT.set(...g.palm).applyMatrix4(h).addScaledVector(HAND, -.045); reach(from, POINT, model.upper * sleeve, model.lower * long, pole, 1);
+  put(bones, 'upper' + s, from, D1, H1).scale(LONG.set(1, sleeve, 1)); put(bones, 'lower' + s, MID, D2, H2.normalize()).scale(LONG.set(1, long, 1));
   // Turn from the elbow's roll to the hand's, a third at a time.
   X.copy(PALM).addScaledVector(D2, -PALM.dot(D2)).normalize(); let turn = Math.atan2(Y.crossVectors(H2.addScaledVector(D2, -H2.dot(D2)).normalize(), X).dot(D2), H2.dot(X)) - model.roll[s]; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); for (let i = 1; i <= TWISTS; i++) put(bones, 'twist' + i + s, MID, D2, T1.copy(H2).applyAxisAngle(D2, turn * i / TWISTS)).scale(LONG);
   put(bones, 'wrist' + s, END, T1.copy(D2).add(HAND).normalize(), PALM); const hand = put(bones, 'hand' + s, END, HAND, PALM), bend = (out, front, a) => { const c = Math.cos(a), q = Math.sin(a); out.copy(HAND).multiplyScalar(c).addScaledVector(PALM, q); front.copy(PALM).multiplyScalar(c).addScaledVector(HAND, -q); };
@@ -261,6 +270,11 @@ export class Arms {
       // Your shoulders are out of sight, so the arm is laid out from the hand back: the forearm keeps close to the line of the hand.
       const f = D1.set(...FOREARM[s]).normalize(), u = POLE.set(side * -.1, .8, -.6).normalize(), from = T2.set(...k.palm).applyMatrix4(h).addScaledVector(HAND.set(...k.along).transformDirection(h), -.045).addScaledVector(f, -model.lower).addScaledVector(u, -model.upper); setArm(this.bones, s, from, h, k, POLE);
     }
+  }
+  /** Both hands on the bomb, whose place in view is the matrix h. */
+  bomb(h, grip) {
+    if (!model) return; if (!this.mesh) this.dress();
+    for (const [s, side] of SIDES) setArm(this.bones, s, T2.set(side * .2, -.27, .06), h, grip[s], POLE.set(side * .8, -.5, .3), 1.1, 1.9);
   }
   dispose() { this.skeleton?.dispose(); this.geometry?.dispose(); this.material?.dispose(); }
 }

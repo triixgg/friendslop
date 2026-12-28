@@ -10,11 +10,11 @@ export const B = { FWD: 1, BACK: 2, LEFT: 4, RIGHT: 8, JUMP: 16, CROUCH: 32, SPR
 export const MOVE = {
   walk: 5.5, sprint: 7.4, crouch: 3.1, adsMul: 0.88,
   crouchDown: 3.8, crouchUp: 3.4,                             // metres per second of height
-  accel: 11.5, friction: 8, stopSpeed: 3,
+  accel: 11.5, friction: 8, stopSpeed: 3, turnKeep: 0.55,     // turnKeep: how much of the speed friction takes in a turn is given back along the new direction
   gravity: 19.5, jump: 6.75, coyote: 0.1, jumpBuffer: 0.12,   // jump needs a fresh press; one made just before landing still counts
-  airSteer: 10, landKeep: 0.5, maxSpeed: 12,                  // air control bends your path but never adds speed; landing sheds part of any extra
+  airSteer: 13, landKeep: 0.5, slideKeep: 0.85, maxSpeed: 12,                  // air control bends your path but never adds speed; landing sheds part of any extra, less when you land straight into a slide
   slideMin: 5.2, slideBoost: 2.6, slideTop: 9.9, slideDrag: 1.7, slideBite: 0.4, slideEnd: 3.7, slideCd: 1.3, slideSteer: 0.8,
-  mantleReach: 1.5, mantleSpeed: 6.6,
+  mantleReach: 1.5, mantleSpeed: 7.4, mantleEase: 9, mantleOut: 0.92,  // quick off the wall, easing over the top without stopping
 };
 
 // Order here is the wire order of the player's own state.
@@ -92,11 +92,13 @@ function movement(s, btn, pressed, yaw, ctx, on) {
   s.slideCd = Math.max(0, s.slideCd - DT);
 
   if (s.mantle) {                                             // pull up, then hop over the edge
-    s.vx = s.vz = 0; s.vy = M.mantleSpeed;
+    const left = s.mantle - s.y;                              // slows as it nears the top, so the climb flows into the run
+    s.vy = Math.min(M.mantleSpeed, 2.6 + left * M.mantleEase);
+    s.vx = s.vz = 0;
     s.y += s.vy * DT;
     if (s.y >= s.mantle) {
       s.y = s.mantle; s.mantle = 0; s.vy = 0;
-      const v = M.sprint * 0.8;
+      const v = M.sprint * M.mantleOut * ctx.speed;
       s.vx = s.mx * v; s.vz = s.mz * v;
     }
     return;
@@ -150,6 +152,12 @@ function movement(s, btn, pressed, yaw, ctx, on) {
         const sprint = btn & B.SPRINT && f > 0 && !low;
         let v = low ? M.crouch : sprint ? M.sprint : M.walk;
         v *= ctx.speed * w.move * (1 - (1 - M.adsMul) * s.ads);
+        // Changing direction bends your run instead of braking it first
+        const now = Math.hypot(s.vx, s.vz), along = s.vx * wx + s.vz * wz;
+        if (now > 1 && along > 0) {
+          const turn = 1 - Math.exp(-M.accel * M.turnKeep * DT), nx = s.vx + (wx * now - s.vx) * turn, nz = s.vz + (wz * now - s.vz) * turn, l = Math.hypot(nx, nz) || 1;
+          s.vx = nx / l * now; s.vz = nz / l * now;
+        }
         accelerate(s, wx, wz, v, M.accel);
       }
     }
@@ -168,7 +176,7 @@ function movement(s, btn, pressed, yaw, ctx, on) {
   const floor = move(solids, s, DT);
   if (s.ground && !wasGround) {
     const v = Math.hypot(s.vx, s.vz), top = M.sprint * ctx.speed;
-    if (v > top) { const k = (top + (v - top) * M.landKeep) / v; s.vx *= k; s.vz *= k; }
+    if (v > top) { const k = (top + (v - top) * (btn & B.CROUCH ? M.slideKeep : M.landKeep)) / v; s.vx *= k; s.vz *= k; }
     on?.land?.(-fall);
   }
   if (floor?.dir && s.slide) {                                // ramps feed a slide downhill and eat it uphill

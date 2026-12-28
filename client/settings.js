@@ -18,7 +18,7 @@ export const DEFAULTS = {
   name: '',
   sensX: 1.5, sensY: 1.5, linkSens: true, adsSens: 1, scopeSens: 1, adsScale: 'fov', invertY: false, rawInput: true, dpi: 800,
   adsMode: 'hold', crouchMode: 'hold', sprintMode: 'auto',
-  fov: 103, adsFov: true, renderScale: 1, autoScale: true, shadows: true, detail: 'high', antialias: true, bob: 0.6, showFps: true, dmgNumbers: true,
+  fov: 103, adsFov: true, renderScale: 1, autoScale: true, shadows: true, detail: 'high', antialias: true, bob: 0.6, showFps: true, dmgNumbers: true, mapShow: true, mapZoom: 5, mapCenter: true, mapTurn: false,
   crossColor: '#ffffff', crossSize: 6, crossGap: 4, crossWidth: 2, crossDot: false, crossOutline: true, crossSpread: true,
   volume: 0.6, gunsMine: 1, gunsFar: 1, stepsMine: 1, stepsFar: 1, blasts: 1, moves: 1, alerts: 1, hurtVolume: 1, killVolume: 0.8, menuVolume: 0.6, hitVolume: 0.8, hitSound: 'tok',
   primary: 1, secondary: 5, reticle: '#ff4a3d',

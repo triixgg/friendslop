@@ -1,8 +1,6 @@
-import { RULES, TEAMS } from '../shared/rules.js';
 import { WEAPONS, PRIMARIES, SECONDARIES } from '../shared/weapons.js';
 import { HITS, sfx } from './audio.js';
 import { SIGHTS } from './models.js';
-import { MAPS } from '../shared/maps.js';
 import { ACTIONS, SCALES, BASE, bind, cm360, keyName, resetAll, resetBinds, save, settings } from './settings.js';
 import { $, el } from './hud.js';
 
@@ -20,7 +18,8 @@ const TABS = {
     H('Display'), S('fov', 'Field of view', 70, 125, 1, '°', 'How wide you see. Higher shows more to the sides and makes everything look smaller and faster.'), T('adsFov', 'Zoom in when aiming', 'Narrows the view when you aim down sights. The sniper scope always zooms.'),
     H('Graphics'), S('renderScale', 'Render scale', .4, 1.5, .05, '×', 'Resolution the game draws at. Lower this first if the game feels slow.'), T('autoScale', 'Automatic resolution', 'Draws a little smaller when the game can’t keep up 55 frames a second, so it stays smooth. Turn it off to always use the full render scale.'), P('detail', 'Graphics quality', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], 'High has everything: soft contact shadows, glow, reflections and realistic materials. Medium leaves out the contact shadows. Low keeps the same walls and cover but draws much less. Applies from the next match.'), T('shadows', 'Shadows', 'Shadows cast by the map.'), T('antialias', 'Antialiasing', 'Smooths jagged edges. Takes effect after reloading the page.'),
     H('Camera and gun'), S('bob', 'Weapon bob', 0, 1, .05, '', 'How much the gun moves with your steps.')]],
-  HUD: ['M4 5h16v14H4zM4 9h16M8 13h4', [H('On screen'), T('dmgNumbers', 'Enemy health and damage', 'Shows a health bar and running damage beside anyone you hit.'), T('showFps', 'FPS and ping', 'Frame rate and connection delay in the top left corner.')]],
+  HUD: ['M4 5h16v14H4zM4 9h16M8 13h4', [H('On screen'), T('dmgNumbers', 'Enemy health and damage', 'Shows a health bar and running damage beside anyone you hit.'), T('showFps', 'FPS and ping', 'Frame rate and connection delay in the bottom right corner.'),
+    H('Minimap'), T('mapShow', 'Show the minimap', 'The map in the top left corner. Attackers see the planted bomb on it. Defenders see it once they have looked at it from within 10 metres.'), { ...S('mapZoom', 'Zoom', 1, 10, .5, '×', '1 shows the whole map. 10 shows only the few metres around you.'), when: s => s.mapShow }, { ...T('mapCenter', 'Keep me in the middle', 'On, the map slides under you and you stay in the middle. Off, the map stays still and you move across it; it only moves on when you get near the edge.'), when: s => s.mapShow }, { ...T('mapTurn', 'Turn with my view', 'The map turns so that up is always the way you are looking.'), when: s => s.mapShow && s.mapCenter }]],
   Sensitivity: ['M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6zM12 3v6', [
     H('Mouse'), S('sensX', 'Sensitivity', .01, 10, .001, '', 'How far you turn for a given mouse movement. Type a number for an exact value.'), T('linkSens', 'Same up and down', 'Turn off to set vertical sensitivity on its own.'), { ...S('sensY', 'Vertical sensitivity', .01, 10, .001, '', 'How far you look up and down for a given mouse movement.'), when: s => !s.linkSens },
     H('Aiming'), S('adsSens', 'Aiming multiplier', .05, 3, .01, '×', 'Sensitivity while aiming down sights, compared with the hip.'), S('scopeSens', 'Sniper scope multiplier', .05, 3, .01, '×', 'Sensitivity while looking through the sniper scope.'), P('adsScale', 'Scale with zoom', [['fov', 'On'], ['flat', 'Off']], 'On keeps on-screen speed the same when the view zooms in. Off uses only the multipliers above.'),
@@ -84,8 +83,8 @@ function drawSettings(focus, dir = 0) {
 function showTab(t) { tab = t; drawSettings(); $('settings-body').scrollTop = 0; $('about-name').textContent = t; $('about-text').textContent = 'Point at a setting to see what it does. Changes apply straight away.'; }
 $('tab-prev').onclick = () => turnTab(-1); $('tab-next').onclick = () => turnTab(1);
 function turnTab(d) { const n = Object.keys(TABS); showTab(n[(n.indexOf(tab) + d + n.length) % n.length]); }
-addEventListener('keydown', e => { if ($('settings').hidden || capture) return; if (e.code === 'Escape') { e.preventDefault(); return closeSettings(); } if (/INPUT|SELECT/.test(document.activeElement?.tagName) && document.activeElement.type === 'number') return; if (e.code === 'KeyQ' || e.code === 'KeyE') { e.preventDefault(); turnTab(e.code === 'KeyQ' ? -1 : 1); } });
-export function openSettings() { $('settings').hidden = false; showTab(tab); }
+addEventListener('keydown', e => { if ($('settings').hidden || capture) return; if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return closeSettings(); } if (/INPUT|SELECT/.test(document.activeElement?.tagName) && document.activeElement.type === 'number') return; if (e.code === 'KeyQ' || e.code === 'KeyE') { e.preventDefault(); turnTab(e.code === 'KeyQ' ? -1 : 1); } });
+export function openSettings() { $('settings').hidden = false; $('settings').classList.toggle('playing', !$('hud').hidden); showTab(tab); }
 export function closeSettings() { capture = null; $('settings').hidden = true; }
 $('settings-close').onclick = closeSettings;
 let sure = 0;
@@ -102,36 +101,4 @@ export function drawLoadout(box, onPick) {
     return d;
   };
   box.replaceChildren(col(PRIMARIES, 'primary', 'Primary'), col(SECONDARIES, 'secondary', 'Secondary'));
-}
-
-// ---- Lobby
-const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), alike = (a, b) => { const p = rgb(a), q = rgb(b); return Math.hypot(...p.map((v, i) => v - q[i])) < 90; };
-/** Everything on the page that stands for a team follows the lobby's colours, with dark or light lettering, whichever reads better. */
-function paintTeams(rules) { for (const t of [0, 1]) { const c = rules['color' + t], [r, g, b] = rgb(c), s = document.documentElement.style; s.setProperty('--t' + t, c); s.setProperty('--on' + t, r * .3 + g * .59 + b * .11 > 120 ? '#10242b' : '#ffffff'); } }
-export function drawLobby(l, me, send) {
-  const host = l.host === me, can = host && !l.playing; $('code').textContent = l.code;
-  $('teams').replaceChildren(...[0, 1].map(t => {
-    const d = el('div', 'team'), on = l.members.filter(m => m.team === t); d.dataset.team = t; const h = el('h3', '', TEAMS[t]); d.append(h);
-    { const c = el('input'); c.type = 'color'; c.value = l.rules['color' + t]; c.disabled = !can; c.title = can ? `Pick a color for ${TEAMS[t]}` : `${TEAMS[t]}'s color. The host can change it.`; c.setAttribute('aria-label', `${TEAMS[t]} color`); c.onchange = () => send({ t: 'rule', key: 'color' + t, value: c.value }); h.append(c); }
-    for (let i = 0; i < l.rules.size; i++) { const m = on[i], r = el('div', m ? 'seat' : 'seat empty'); if (m) { r.append(el('span', '', m.name + (m.id === me ? ' (you)' : ''))); if (m.id === l.host) r.append(el('small', '', 'Host')); else if (host) { const k = el('button', 'link', 'Remove'); k.onclick = () => send({ t: 'kick', id: m.id }); r.append(k); } } else if (!l.playing && l.members.find(x => x.id === me)?.team !== t) { const j = el('button', 'link', 'Switch to this team'); j.onclick = () => send({ t: 'team', team: t }); r.append(j); } else r.append(el('span', '', l.rules.fillBots ? 'Bot' : 'Open seat')); d.append(r); }
-    return d;
-  }));
-  paintTeams(l.rules); $('alike').hidden = !alike(l.rules.color0, l.rules.color1);
-  const active = document.activeElement?.dataset?.rule;
-  $('rules').replaceChildren(...Object.entries(RULES).filter(([k, r]) => r.type !== 'color' && (!r.only || r.only.split(' ').includes(l.rules.mode)) && (k !== 'botSkill' || l.rules.fillBots)).map(([k, r]) => {
-    const row = el('label', 'row'); row.append(el('span', '', r.label)); let i; const v = l.rules[k], put = value => send({ t: 'rule', key: k, value });
-    if (r.type === 'bool') { i = el('input'); i.type = 'checkbox'; i.checked = v; i.onchange = () => put(i.checked); }
-    else if (r.type === 'pick') { i = el('select'); r.options.forEach(([ov, t], n) => i.append(new Option(t, n, false, ov === v))); i.onchange = () => put(r.options[+i.value][0]); }
-    else { i = el('input'); i.type = 'number'; i.min = r.min; i.max = r.max; i.step = r.step; i.value = v; i.onchange = () => { put(+i.value); }; }
-    i.disabled = !can; i.dataset.rule = k; row.append(i); return row;
-  }));
-  if (active) $('rules').querySelector(`[data-rule="${active}"]`)?.focus();
-  const m = MAPS[l.rules.map]; $('map-blurb').textContent = `${m.blurb} Best for ${m.size}.`; drawMap($('map-plan'), m);
-  $('start').hidden = !host; $('start').disabled = l.playing; $('wait').hidden = host; $('wait').textContent = 'Waiting for the host to start the match.';
-}
-function drawMap(c, m) {
-  const g = c.getContext('2d'), k = Math.min(c.width / (m.bounds[0] * 2 + 3), c.height / (m.bounds[1] * 2 + 3)); g.fillStyle = '#10212b'; g.fillRect(0, 0, c.width, c.height);
-  for (const s of m.solids.filter(s => !s.clip && s.y0 < 4).sort((a, b) => a.y1 - b.y1)) { const v = Math.max(0, Math.min(1, (s.y1 + 3) / 9)); g.fillStyle = `hsl(196 24% ${16 + v * 52}%)`; g.fillRect(c.width / 2 + s.x0 * k, c.height / 2 + s.z0 * k, (s.x1 - s.x0) * k, (s.z1 - s.z0) * k); }
-  for (const s of m.sites ?? []) { g.fillStyle = 'rgba(246,189,75,.45)'; g.fillRect(c.width / 2 + s.x0 * k, c.height / 2 + s.z0 * k, (s.x1 - s.x0) * k, (s.z1 - s.z0) * k); g.fillStyle = '#fff'; g.font = '900 22px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s.id, c.width / 2 + (s.x0 + s.x1) / 2 * k, c.height / 2 + (s.z0 + s.z1) / 2 * k); }
-  m.spawns.forEach((l, t) => { g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--t' + t); for (const [x, , z] of l) { g.beginPath(); g.arc(c.width / 2 + x * k, c.height / 2 + z * k, 3.5, 0, 7); g.fill(); } });
 }

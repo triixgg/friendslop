@@ -9,19 +9,26 @@ export const lobbies = new Map();
 
 export class Lobby {
   constructor() {
-    do this.code = Array.from({ length: 5 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(''); while (lobbies.has(this.code));
-    lobbies.set(this.code, this);
+    this.recode();
     this.members = new Map();                                 // id -> { id, name, team, loadout, conn }
     this.rules = defaultRules();
     this.host = null;
     this.match = null;
   }
+  /** A fresh code. The old one stops working; everyone already here stays. */
+  recode() {
+    const old = this.code;
+    do this.code = Array.from({ length: 5 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(''); while (lobbies.has(this.code));
+    lobbies.set(this.code, this); if (old) lobbies.delete(old);
+  }
+  newCode(m) { if (m.id !== this.host) return; this.recode(); this.sync(); }
   freeId() { for (let i = 1; i < 250; i++) if (!this.members.has(i) && !this.match?.players.has(i)) return i; }
   count(team) { return [...this.members.values()].filter(m => m.team === team).length; }
 
-  join(conn, name) {
-    if (this.members.size >= this.rules.size * 2) return 'That lobby is full.';
-    const m = { id: this.freeId(), name, team: this.count(0) <= this.count(1) ? 0 : 1, loadout: [PRIMARIES[0], SECONDARIES[0]], conn };
+  get full() { return this.members.size >= this.rules.size * 2; }
+  join(conn, name, loadout = [PRIMARIES[0], SECONDARIES[0]]) {
+    if (this.full) return 'That lobby is full.';
+    const m = { id: this.freeId(), name, team: this.count(0) <= this.count(1) ? 0 : 1, loadout, conn };
     this.members.set(m.id, m);
     this.host ??= m.id;
     conn.lobby = this; conn.member = m;
@@ -41,7 +48,7 @@ export class Lobby {
     this.sync();
   }
   sync() {
-    const msg = { t: 'lobby', code: this.code, host: this.host, rules: this.rules, playing: !!this.match, members: [...this.members.values()].map(({ id, name, team }) => ({ id, name, team })) };
+    const msg = { t: 'lobby', code: this.code, host: this.host, rules: this.rules, playing: !!this.match, members: [...this.members.values()].map(({ id, name, team, loadout }) => ({ id, name, team, gun: loadout[0] })) };
     for (const m of this.members.values()) m.conn.send(msg);
   }
 
@@ -50,6 +57,17 @@ export class Lobby {
     if (this.count(team) >= this.rules.size) return m.conn.send({ t: 'error', text: 'That team is full.' });
     m.team = team; this.sync();
   }
+  /** The host puts someone on a team. If that team is full, the two swap places: with `other` if given, else whoever joined last. */
+  move(m, id, team, other) {
+    const target = this.members.get(id);
+    if (m.id !== this.host || !target || (team !== 0 && team !== 1) || team === target.team || this.match) return;
+    if (this.count(team) >= this.rules.size) {
+      const there = [...this.members.values()].filter(x => x.team === team);
+      (there.find(x => x.id === other) ?? there.at(-1)).team = target.team;
+    }
+    target.team = team; this.sync();
+  }
+  rename(m, name) { if (this.match || m.name === name) return; m.name = name; this.sync(); }
   setRule(m, key, value) {
     if (m.id !== this.host || this.match) return;
     const v = cleanRule(key, value);
@@ -63,9 +81,10 @@ export class Lobby {
   }
   setLoadout(m, a, b) {
     if (!PRIMARIES.includes(a) || !SECONDARIES.includes(b)) return;
+    if (m.loadout[0] === a && m.loadout[1] === b) return;
     m.loadout = [a, b];
     const p = this.match?.players.get(m.id);
-    if (p) p.loadout = m.loadout;
+    if (p) p.loadout = m.loadout; else this.sync();
   }
   kick(m, id) {
     const target = this.members.get(id);

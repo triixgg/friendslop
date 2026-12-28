@@ -93,6 +93,7 @@ export const sfx = {
   boom: at => play('blasts', 1.5, at, g => take(g, 'boom', at)),
   tick: at => play('alerts', 0.5, at, g => tone(g, 1480, 1470, 0.06, 0.7, 'square')),
   arming: at => play('alerts', 0.35, at, g => { for (let i = 0; i < 4; i++) tone(g, 900 + i % 2 * 260, 890 + i % 2 * 260, 0.05, 0.5, 'square', i * .12); }),
+  key: at => play('alerts', 0.22, at, g => tone(g, 1250, 1240, 0.045, 0.5, 'square')),
   planted: () => play('alerts', 0.4, null, g => { tone(g, 392, 390, 0.22, 0.6, 'triangle'); tone(g, 311, 309, 0.5, 0.7, 'triangle', 0.2); }),
   defused: () => play('alerts', 0.4, null, g => { tone(g, 523, 521, 0.16, 0.6, 'triangle'); tone(g, 784, 782, 0.42, 0.7, 'triangle', 0.15); }),
   blast: at => { play('blasts', 3, at, g => { take(g, 'boom', at, { drift: 0 }); take(g, 'boom', at, { delay: .09, drift: .2 }); }); play('blasts', 0.5, null, g => tone(g, 70, 28, 1.3, 1)); },

@@ -32,5 +32,5 @@ export class Net {
     this.on.snap?.(s);
   }
   /** Server time to draw other players at: just far enough back to always have two snapshots. */
-  viewTime() { return performance.now() + (this.offset ?? 0) - Math.min(130, 24 + this.jitter * 2.5); }
+  viewTime(now = performance.now()) { return now + (this.offset ?? 0) - Math.min(130, 24 + this.jitter * 2.5); }
 }

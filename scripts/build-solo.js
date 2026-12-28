@@ -21,4 +21,7 @@ html = html.replace(/<script type="importmap">.*\n/, '').replace(/<link rel="mod
   .replace('<title>friendslop</title>', '<title>friendslop</title>\n<meta name="claude:search" content="A playable first-person arena shooter called friendslop, in a solo version against bots. Pick a map, team size, weapons and match rules, then run, slide, mantle and shoot. Colourful low-poly look in teal and coral. Has full sensitivity, crosshair and keybind settings.">')
   .replace('src="main.js"', 'src="game.js"').replace('<body>', '<body class="solo">');
 await writeFile(out + 'index.html', html);
-for (const f of ['style.css', 'icon.svg']) await cp(root + 'client/' + f, out + f);
+// Fonts go inside the stylesheet, so there are no more files to serve
+let css = await readFile(root + 'client/style.css', 'utf8');
+for (const [, f] of [...css.matchAll(/url\((assets\/fonts\/[^)]+)\)/g)]) css = css.replace(f, 'data:font/woff2;base64,' + (await readFile(root + 'client/' + f)).toString('base64'));
+await writeFile(out + 'style.css', css); await cp(root + 'client/icon.svg', out + 'icon.svg');

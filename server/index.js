@@ -12,7 +12,7 @@ import { handle, tickAll } from './session.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT ?? 3000);
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.wav': 'audio/wav', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.wav': 'audio/wav', '.webp': 'image/webp', '.woff2': 'font/woff2' };
 const MOUNTS = { '/shared/': 'shared', '/vendor/': 'node_modules/three/build', '/addons/': 'node_modules/three/examples/jsm', '/': 'client' };
 
 const zipped = new Map();                                    // file -> { mtime, data }

@@ -11,13 +11,17 @@ export function handle(conn, m) {
     case 'ping': conn.send({ t: 'pong', c: m.c }); if (lobby?.match && Number.isFinite(m.rtt)) { const p = lobby.match.players.get(member.id); if (p) p.ping = Math.min(999, Math.max(0, Math.round(m.rtt))); } break;
     case 'create': if (!lobby) new Lobby().join(conn, cleanName(m.name)); break;
     case 'join': {
-      if (lobby) break;
-      const l = lobbies.get(String(m.code ?? '').toUpperCase().trim()), err = l ? l.join(conn, cleanName(m.name)) : 'No lobby with that code. It may have closed.';
-      if (err) conn.send({ t: 'error', text: err });
+      // Only leave the lobby you are in once the other one is sure to take you.
+      const l = lobbies.get(String(m.code ?? '').toUpperCase().trim()), err = !l ? 'No lobby with that code. It may have closed.' : l === lobby ? 'You are already in that lobby.' : l.full ? 'That lobby is full.' : null;
+      if (err) { conn.send({ t: 'error', text: err, join: true }); break; }
+      const loadout = member?.loadout; lobby?.leave(conn); l.join(conn, cleanName(m.name), loadout);
       break;
     }
     case 'leave': lobby?.leave(conn); break;
     case 'team': lobby?.setTeam(member, m.team); break;
+    case 'move': lobby?.move(member, m.id, m.team, m.other); break;
+    case 'name': lobby?.rename(member, cleanName(m.name)); break;
+    case 'newcode': lobby?.newCode(member); break;
     case 'rule': lobby?.setRule(member, m.key, m.value); break;
     case 'loadout': lobby?.setLoadout(member, m.a, m.b); break;
     case 'kick': lobby?.kick(member, m.id); break;

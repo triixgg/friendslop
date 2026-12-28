@@ -7,6 +7,7 @@ import { encodeBody, encodeSnap, F } from '../shared/protocol.js';
 import { Bot } from './bots.js';
 
 export const PLANT_S = 3.5, DEFUSE_S = 5;                      // how long the use key is held
+const SPOT_M = 10;                                             // how close a defender must be to notice the planted bomb
 const REWIND_MS = 300;                                        // furthest back a shot may be judged
 const r2 = n => Math.round(n * 100) / 100;
 
@@ -28,7 +29,7 @@ export class Match {
     this.phaseEnd = null;
     this.dirty = true;
     this.lastState = 0;
-    this.bomb = null;                                         // search and destroy: { st: 'carried'|'dropped'|'planted'|'defused'|'blown', by, p, site, act }
+    this.bomb = null;                                         // search and destroy: { st: 'carried'|'dropped'|'planted'|'defused'|'blown', by, p, site, act, spotted: ids of defenders who have seen it planted }
   }
 
   add(info) {
@@ -150,6 +151,27 @@ export class Match {
     if (b.st === 'planted' && p.team !== this.attackers()) return Math.hypot(s.x - b.p[0], s.z - b.p[2]) < 2 && Math.abs(s.y - b.p[1]) < 1.4 ? 'defuse' : null;
     return null;
   }
+  /** Where the bomb goes when this player plants it: at arm's length in front of them if that is clear, level ground on the site, else at their feet. */
+  plantSpot(p) {
+    const s = p.s, solids = this.map.solids, dx = -Math.sin(p.yaw), dz = -Math.cos(p.yaw);
+    for (const d of [.75, .5]) {
+      const x = s.x + dx * d, z = s.z + dz * d, y = s.y;
+      if (!this.siteAt({ x, y, z }) || raycast(solids, s.x, y + .3, s.z, dx, 0, dz, d + .25)) continue;
+      const down = raycast(solids, x, y + .4, z, 0, -1, 0, 1); if (down && Math.abs(down.t - .4) < .2) return [r2(x), r2(y + .4 - down.t), r2(z)];
+    }
+    return [r2(s.x), r2(s.y), r2(s.z)];
+  }
+  /** Defenders only learn where the bomb is by seeing it from close by. */
+  spot() {
+    const b = this.bomb, att = this.attackers();
+    for (const p of this.players.values()) {
+      const s = p.s; if (p.team === att || !s.alive || b.spotted.has(p.id)) continue;
+      const ex = s.x, ey = eyeY(s), ez = s.z, dx = b.p[0] - ex, dy = b.p[1] + .16 - ey, dz = b.p[2] - ez, d = Math.hypot(dx, dy, dz) || .01;
+      if (d > SPOT_M) continue; const [fx, fy, fz] = lookDir(p.yaw, p.pitch); if ((dx * fx + dy * fy + dz * fz) / d < .5) continue;
+      if (raycast(this.map.solids, ex, ey, ez, dx / d, dy / d, dz / d, d - .1)) continue;
+      b.spotted.add(p.id); this.dirty = true;
+    }
+  }
   dropBomb(p) {
     const b = this.bomb, s = p.s; if (b?.st !== 'carried') return;
     const y = s.y + .4 - (raycast(this.map.solids, s.x, s.y + .4, s.z, 0, -1, 0, 30)?.t ?? .4);
@@ -163,6 +185,7 @@ export class Match {
       this.bomb = p ? { st: 'carried', by: p.id, p: [0, 0, 0], site: null, act: null } : null; this.dirty = true; return;
     }
     const b = this.bomb; if (this.phase !== 'live') return;
+    if (b?.st === 'planted') this.spot();
     if (!b) { const p = list.find(p => p.team === att && p.s.alive); if (p) { this.bomb = { st: 'carried', by: p.id, p: [0, 0, 0], site: null, act: null }; this.dirty = true; } return; }
     if (b.st === 'carried' && !this.players.get(b.by)?.s.alive) return;
     if (b.st === 'dropped') {
@@ -172,10 +195,10 @@ export class Match {
     // Hold the key and stay put. Letting go, walking off or shooting starts it over.
     let act = b.act; const p = act && this.players.get(act.by), ok = q => q.btn & B.USE && !(q.btn & B.FIRE) && this.canUse(q);
     if (act && (!p || ok(p) !== act.kind || Math.hypot(p.s.x - act.x, p.s.z - act.z) > .7)) { act = b.act = null; this.dirty = true; }
-    if (!act) { const q = list.find(ok); if (!q) return; const kind = this.canUse(q); b.act = { by: q.id, kind, x: q.s.x, z: q.s.z, from: this.now, need: (kind === 'plant' ? PLANT_S : DEFUSE_S) * 1000 }; this.bombEvent(kind + 'ing', q.id); return; }
+    if (!act) { const q = list.find(ok); if (!q) return; const kind = this.canUse(q); b.act = { by: q.id, kind, x: q.s.x, z: q.s.z, from: this.now, need: (kind === 'plant' ? PLANT_S : DEFUSE_S) * 1000, p: kind === 'plant' ? this.plantSpot(q) : b.p, yaw: kind === 'plant' ? r2(q.yaw) : b.yaw }; this.bombEvent(kind + 'ing', q.id); return; }
     if (this.now - act.from < act.need) return;
     b.act = null;
-    if (act.kind === 'plant') { b.st = 'planted'; b.by = null; b.site = this.siteAt(p.s).id; b.p = [r2(p.s.x), r2(p.s.y), r2(p.s.z)]; this.phaseEnd = this.now + this.rules.fuse * 1000; this.bombEvent('planted', p.id); }
+    if (act.kind === 'plant') { b.st = 'planted'; b.by = null; b.site = this.siteAt(p.s).id; b.p = act.p; b.yaw = act.yaw; b.spotted = new Set(); this.phaseEnd = this.now + this.rules.fuse * 1000; this.bombEvent('planted', p.id); }
     else { b.st = 'defused'; this.bombEvent('defused', p.id); this.endRound(1 - att, 'defused'); }
   }
   /** Who has won the round, if anyone. */
@@ -295,7 +318,7 @@ export class Match {
   }
 
   /** Defenders are not told who carries the bomb. */
-  bombFor(team) { const b = this.bomb; if (!b) return null; const a = b.act; return { st: b.st, site: b.site, p: b.p, by: team === this.attackers() ? b.by : null, act: a && { by: a.by, kind: a.kind, t: this.now - a.from, need: a.need } }; }
+  bombFor(team, id) { const b = this.bomb; if (!b) return null; const a = b.act; return { spot: team === this.attackers() || !!b.spotted?.has(id), st: b.st, site: b.site, p: b.p, yaw: b.yaw, by: team === this.attackers() ? b.by : null, act: a && { by: a.by, kind: a.kind, t: this.now - a.from, need: a.need, p: a.p, yaw: a.yaw } }; }
   state(team = 0) {
     return { ...(this.rules.mode === 'snd' ? { att: this.attackers(), why: this.why, bomb: this.bombFor(team) } : {}), t: 'state', phase: this.phase, left: this.phaseEnd == null ? null : Math.max(0, this.phaseEnd - this.now), score: this.score, round: this.round,
       winner: this.winner, roundWinner: this.roundWinner,
@@ -305,7 +328,7 @@ export class Match {
 
   broadcast() {
     const people = [...this.players.values()].filter(p => !p.bot);
-    if (this.dirty || this.now - this.lastState > 1000) { const m = [this.state(0), this.state(1)]; for (const p of people) this.io.send(p.id, m[p.team]); this.dirty = false; this.lastState = this.now; }
+    if (this.dirty || this.now - this.lastState > 1000) { const m = [this.state(0), this.state(1)]; for (const p of people) this.io.send(p.id, m[p.team].bomb ? { ...m[p.team], bomb: this.bombFor(p.team, p.id) } : m[p.team]); this.dirty = false; this.lastState = this.now; }
     if (this.events.length) { const m = { t: 'ev', l: this.events }; for (const p of people) this.io.send(p.id, m); this.events = []; }
     const body = encodeBody(this.now, [...this.players.values()].map(p => ({
       id: p.id, x: p.s.x, y: p.s.y, z: p.s.z, yaw: p.yaw, pitch: p.pitch, h: p.s.h, hp: p.hp, weapon: weaponOf(p.s).id,

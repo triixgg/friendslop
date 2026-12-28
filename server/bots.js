@@ -116,7 +116,7 @@ export class Bot {
     }
     // Someone planted or dropped it: whatever this bot was doing, think again.
     const st = this.m.bomb?.st; if (st !== this.was) { this.was = st; this.path = null; this.wait = 0; }
-    const work = this.m.bomb && !this.target ? this.m.canUse(this.p) : null; if (work) { btn |= B.USE; this.path = null; this.stuck = 0; }
+    const work = this.m.bomb && !this.target ? this.m.canUse(this.p) : null; if (work) { btn |= B.USE; if (work === 'plant' && this.m.bomb.act?.by === this.p.id) btn |= B.CROUCH; this.path = null; this.stuck = 0; }
     let mx = 0, mz = 0;
     while (this.path?.length && Math.hypot(this.path[0].x - s.x, this.path[0].z - s.z) < 0.55 && Math.abs(this.path[0].y - s.y) < 1) this.path.shift();
     if (this.path?.length) {

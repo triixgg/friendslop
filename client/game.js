@@ -13,6 +13,7 @@ import { Post } from './post.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Arms, Character, TEAM_COLORS, setTeamColors } from './character.js';
 import { Objective } from './bomb.js';
+import { Minimap } from './minimap.js';
 import { Effects } from './effects.js';
 import { sfx, setEar } from './audio.js';
 
@@ -23,6 +24,7 @@ const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
 const SOUND = { metal: 'metal', plate: 'metal', container: 'metal', wood: 'wood', crate: 'wood', deck: 'wood', soil: 'soft', plain: 'soft', leaf: 'soft', gravel: 'soft', fabric: 'soft' };
 const CLIMB = .35; // how much of each gun's view climb is used; the picture stays nearly still while firing
 // Where the gun sits before you aim: right of centre, below the sight line, and how far ahead of its aiming spot.
+const IN_VIEW = new THREE.Matrix4();
 const HIP = [.105, .045, -.05];
 export class Game {
   constructor(renderer, net, hud, me, rules) {
@@ -52,7 +54,7 @@ export class Game {
       fire: s => this.onFire(s), jump: () => sfx.jump(), land: v => { if (v > 3) { sfx.land(null, Math.min(1.3, v / 6)); sfx.step(null, this.floor(this.s), 1.2); this.dipPend = Math.min(.2, v * .02); } }, slide: () => { this.stride = 0; },
       mantle: () => { sfx.mantle(); this.dip = .12; }, reload: () => sfx.reload(), swap: () => sfx.swap(), dry: () => sfx.dry(), melee: () => { sfx.melee(); this.swing = 1; }, nade: () => { sfx.melee(); this.toss = 1; },
     };
-    this.resize();
+    this.kneel = 0; this.radar = new Minimap(renderer, this.map, this.scene); this.resize();
   }
   resize() {
     const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * settings.renderScale * this.squeeze); this.renderer.setSize(w, h);
@@ -144,7 +146,9 @@ export class Game {
     while (this.acc >= DT) {
       this.acc -= DT;
       if (!this.snaps.length) { buttons(); continue; }
-      const cmd = { seq: ++this.seq, btn: buttons(), ...view() }, y = this.s.y, wasGround = this.s.ground, m = this.s.mantle;
+      // Working on the bomb puts you on one knee, for real: everyone sees and hits you there.
+      let btn = buttons(); if (this.job && Math.hypot(this.s.vx, this.s.vz) < 3) btn |= B.CROUCH;
+      const cmd = { seq: ++this.seq, btn, ...view() }, y = this.s.y, wasGround = this.s.ground, m = this.s.mantle;
       this.keepPrev(); step(this.s, cmd, this.ctx, this.hooks);
       const dy = this.s.y - y; if (wasGround && this.s.ground && !m && Math.abs(dy) > .04) { this.stepOff = Math.max(-.6, Math.min(.6, this.stepOff - dy)); this.prev.y += dy; }
       this.pending.push(cmd); if (this.pending.length > 240) this.pending.shift();
@@ -154,38 +158,49 @@ export class Game {
     if (this.outbox.length >= 2 || (this.outbox.length > fired && this.sinceShot === 0)) { this.net.sendRaw(encodeInput(this.outbox.slice(-120), this.drawTime ?? this.net.viewTime())); this.outbox = []; }
   }
   interpolate() {
-    const t = Math.max(this.drawTime ?? 0, this.net.viewTime()), q = this.snaps; this.drawTime = t; if (!q.length) return;
+    const t = Math.max(this.drawTime ?? 0, this.net.viewTime(this.last)), q = this.snaps; this.drawTime = t; if (!q.length) return;
     let i = q.length - 1; while (i > 0 && q[i - 1].time > t) i--;
     const b = q[i], a = q[i - 1] ?? b, k = b.time > a.time ? Math.max(0, Math.min(1, (t - a.time) / (b.time - a.time))) : 1;
     const old = new Map(a.ents.map(e => [e.id, e])); this.seen = new Map();
     for (const e of b.ents) { const p = old.get(e.id), jump = !p || Math.hypot(p.x - e.x, p.z - e.z) > 3 || !(p.flags & F.ALIVE); this.seen.set(e.id, jump ? e : { ...e, x: lerp(p.x, e.x, k), y: lerp(p.y, e.y, k), z: lerp(p.z, e.z, k), h: lerp(p.h, e.h, k), yaw: angle(p.yaw, e.yaw, k), pitch: lerp(p.pitch, e.pitch, k) }); }
   }
   frame(now) {
-    const dt = Math.min(.25, (now - this.last) / 1000); this.last = now; this.interpolate();
+    const dt = Math.max(0, Math.min(.25, (now - this.last) / 1000)); this.last = now; this.interpolate();
     // Recoil: kick in fast, hold while firing, then ease back.
     const r = damp(38, dt), a = this.recPend * r, b = this.recPendYaw * r; input.recoil += a; input.recoilYaw += b; this.recPend -= a; this.recPendYaw -= b;
     this.sinceShot += dt; if (this.sinceShot > .13) { const k = 1 - damp(9, dt); input.recoil *= k; input.recoilYaw *= k; }
+    const act = this.state?.bomb?.act; this.job = act?.by === this.me && this.state.phase === 'live' ? act : null;
     this.simulate(dt);
     const s = this.s, w = weaponOf(s), alive = !!s.alive, k = Math.min(1, this.acc / DT), ease = damp(16, dt);
     this.err = this.err.map(e => e * (1 - ease)); this.stepOff *= 1 - ease; this.dip *= 1 - damp(7, dt); { const q = (this.dipPend ?? 0) * damp(26, dt); this.dip += q; this.dipPend = (this.dipPend ?? 0) - q; }
     const v = view(), speed = Math.hypot(s.vx, s.vz); let zoom = 1;
     if (alive) {
-      const h = lerp(this.prev.h, s.h, k);
+      const h = this.high = lerp(this.high ?? s.h, lerp(this.prev.h, s.h, k), damp(30, dt)); // rounds off the start and end of crouching
       this.eye = [lerp(this.prev.x, s.x, k) + this.err[0], lerp(this.prev.y, s.y, k) + h - .14 + this.err[1] + this.stepOff - this.dip, lerp(this.prev.z, s.z, k) + this.err[2]];
       this.roll += ((s.slide ? .018 : 0) - this.roll) * damp(10, dt);
-      this.cam.position.set(...this.eye); this.cam.rotation.set(v.pitch, v.yaw, this.roll); if (settings.adsFov || w.scope) zoom = lerp(1, w.zoom, s.ads);
+      this.cam.position.set(...this.eye); this.cam.rotation.set(v.pitch, v.yaw, this.roll); this.kneelDown(dt, v); if (settings.adsFov || w.scope) zoom = lerp(1, w.zoom, s.ads);
       if (s.ground && !s.slide && speed > 2) { this.stride += speed * dt; this.bobT += dt * speed * 1.35; if (this.stride > 2.7) { this.stride = 0; if (s.h > 1.4) sfx.step(null, this.floor(s), speed > 6 ? 1 : .7); } }
-    } else this.deathCam(dt);
+    } else { this.kneel = 0; this.high = null; this.deathCam(dt); }
     // The slider is horizontal FOV at 16:9; three wants vertical.
-    const half = Math.tan(settings.fov * RAD / 2) * zoom, rush = alive && speed > 9 ? Math.min(4, (speed - 9) * 1.2) : 0; this.rush += (rush - this.rush) * damp(8, dt);
+    const half = Math.tan(settings.fov * RAD / 2) * zoom, rush = alive && speed > 7.6 * this.ctx.speed ? Math.min(5, (speed / this.ctx.speed - 7.6) * 2) : 0; this.rush += (rush - this.rush) * damp(6, dt);
     this.cam.fov = 2 * Math.atan(half * 9 / 16) / RAD + this.rush; this.cam.updateProjectionMatrix();
     const mult = w.scope ? settings.scopeSens : settings.adsSens; input.zoomScale = alive ? lerp(1, mult * (settings.adsScale === 'fov' ? zoom : 1), s.ads) : 1;
     setEar(...this.eye, this.cam.rotation.y);
-    this.drawPlayers(dt); this.hud.bars(this.seen, this.cam, this.rules.health, (x, y, z) => this.canSee(x, y, z)); this.drawNades(dt); this.goal?.frame({ state: this.state, stateAt: this.stateAt, left: this.state?.left == null ? 0 : Math.max(0, this.state.left - (now - this.stateAt)), me: this.me, team: this.info.get(this.me)?.team, alive, s, seen: this.seen, cam: this.cam, watching: this.watching }, dt); this.fx.update(dt, this.cam); this.drawGun(dt, alive, w, speed);
+    this.working(); this.drawPlayers(dt); this.hud.bars(this.seen, this.cam, this.rules.health, (x, y, z) => this.canSee(x, y, z)); this.drawNades(dt); this.goal?.frame({ state: this.state, stateAt: this.stateAt, left: this.state?.left == null ? 0 : Math.max(0, this.state.left - (now - this.stateAt)), me: this.me, team: this.info.get(this.me)?.team, alive, s, seen: this.seen, cam: this.cam, watching: this.watching }, dt); this.fx.update(dt, this.cam); this.drawGun(dt, alive, w, speed);
+    { const b = this.state?.bomb, mate = this.watching != null ? this.seen?.get(this.watching) : null, known = b && (b.st === 'dropped' && b.spot || b.st === 'planted' && b.spot); this.radar.frame({ x: mate ? mate.x : this.eye[0], z: mate ? mate.z : this.eye[2], yaw: mate ? mate.yaw : v.yaw, alive: alive || !!mate, team: this.info.get(this.me)?.team, me: this.watching ?? this.me, seen: this.seen, info: this.info, bomb: known ? b.p : null, sites: this.rules.mode === 'snd', site: b?.st === 'planted' ? b.site : null, color: this.teamColor ??= '#' + TEAM_COLORS[this.info.get(this.me)?.team ?? 0].toString(16).padStart(6, '0') }, dt); }
     const R = this.renderer; R.autoClear = false; if (this.post) this.post.render(this.scene, this.cam); else { R.clear(); R.render(this.scene, this.cam); }
     const scoped = alive && w.scope && s.ads > .85; if (alive && !scoped) { R.clearDepth(); R.render(this.gunScene, this.gunCam); }
-    this.hud.frame({ yaw: v.yaw, seen: this.seen, meId: this.me, s, w, hp: this.hp, max: this.rules.health, alive, scoped, shield: this.shield, state: this.state, left: this.state?.left == null ? null : Math.max(0, this.state.left - (now - this.stateAt)), me: this.info.get(this.me), rules: this.rules,
+    this.hud.frame({ yaw: v.yaw, seen: this.seen, meId: this.me, busy: !!this.job, s, w, hp: this.hp, max: this.rules.health, alive, scoped, shield: this.shield, state: this.state, left: this.state?.left == null ? null : Math.max(0, this.state.left - (now - this.stateAt)), me: this.info.get(this.me), rules: this.rules,
       spreadPx: spreadOf(s, w) / (2 * Math.atan(half * 9 / 16)) * innerHeight, rtt: this.net.rtt, diedAt: this.diedAt, dt });
+  }
+  /** Planting and defusing. Planting takes your eyes down to the bomb as you set it on the ground; they come back up by themselves. */
+  kneelDown(dt, v) {
+    const act = this.job; if (act) this.lastJob = act; this.kneel += ((act?.kind === 'plant' ? 1 : 0) - this.kneel) * damp(act ? 6.5 : 9, dt); if (this.kneel < .002) { this.kneel = 0; if (!act) this.hands = null; }
+    if (act) { const y = v.yaw, e = this.eye; this.hands = this.goal.handle(act, performance.now() - this.stateAt, [e[0] - Math.sin(y) * .5, e[1] - .62, e[2] - Math.cos(y) * .5]); }
+    if (!this.kneel) return; const [x, y, z] = this.lastJob.p, dx = x - this.eye[0], dz = z - this.eye[2], flat = Math.hypot(dx, dz), k = this.kneel * this.kneel * (3 - 2 * this.kneel);
+    { const near = Math.max(0, flat - .42) * k; this.eye = [this.eye[0] + dx / (flat || 1) * near, this.eye[1] - .2 * k, this.eye[2] + dz / (flat || 1) * near]; this.cam.position.set(...this.eye); } // lean in over it
+    const nod = (this.hands?.at.elements[13] ?? y) + .12;
+    this.cam.rotation.set(lerp(v.pitch, Math.atan2(nod - this.eye[1], Math.max(Math.min(flat, .42), .3)), k), flat > .25 ? angle(v.yaw, Math.atan2(-dx, -dz), k) : v.yaw, this.roll);
   }
   /** What the ground under someone sounds like. */
   floor({ x, y, z }) {
@@ -199,6 +214,11 @@ export class Game {
     this.watching = null; this.eye[1] = Math.min(this.eye[1] + dt * .6, this.s.y + 2.4); this.cam.position.set(...this.eye);
     const k = this.killer != null && this.seen?.get(this.killer); if (k) { const dx = k.x - this.eye[0], dy = k.y + 1 - this.eye[1], dz = k.z - this.eye[2], q = damp(7, dt); this.cam.rotation.set(lerp(this.cam.rotation.x, Math.atan2(dy, Math.hypot(dx, dz)), q), angle(this.cam.rotation.y, Math.atan2(-dx, -dz), q), 0); }
   }
+  /** Someone else with their hands on the bomb. */
+  working() {
+    const act = this.state?.bomb?.act; if (!act || act.by === this.me) return; const e = this.seen?.get(act.by); if (!e) return;
+    this.goal.handle(act, performance.now() - this.stateAt, [e.x - Math.sin(e.yaw) * .42, e.y + e.h - .75, e.z - Math.cos(e.yaw) * .42]);
+  }
   drawPlayers(dt) {
     const mine = this.info.get(this.me)?.team;
     for (const [id, e] of this.seen ?? []) {
@@ -207,7 +227,7 @@ export class Game {
       const alive = !!(e.flags & F.ALIVE); c.root.visible = alive && this.watching !== id; const dx = e.x - c.x, dz = e.z - c.z, moved = Math.hypot(dx, dz), v = moved < 1.5 && dt ? moved / dt : 0; c.x = e.x; c.z = e.z; c.v = lerp(c.v ?? 0, v, damp(15, dt)); if (moved < 1.5 && dt) { c.vx = lerp(c.vx ?? 0, dx / dt, damp(15, dt)); c.vz = lerp(c.vz ?? 0, dz / dt, damp(15, dt)); } if (!alive) continue;
       const ground = !!(e.flags & F.GROUND), slide = !!(e.flags & F.SLIDE);
       if (ground && !slide && e.h > 1.4) { c.stride += moved; if (c.stride > 2.4) { c.stride = 0; if (c.v > 3) sfx.step([e.x, e.y, e.z], this.floor(e), c.v > 6 ? 1 : .7); } }
-      c.update(e, dt, c.v, { ground, slide, ads: !!(e.flags & F.ADS), shield: !!(e.flags & F.SHIELD), far: Math.hypot(e.x - this.eye[0], e.z - this.eye[2]) * (this.cam.fov / 80) > 11, vx: c.vx, vz: c.vz }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .075 - Math.sin(e.yaw) * cp * .9, e.y + e.h - (e.flags & F.ADS ? .28 : .46) + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .075 - Math.cos(e.yaw) * cp * .9];
+      c.update(e, dt, c.v, { ground, slide, ads: !!(e.flags & F.ADS), work: this.goal?.work?.by === id ? this.goal.work : null, shield: !!(e.flags & F.SHIELD), far: Math.hypot(e.x - this.eye[0], e.z - this.eye[2]) * (this.cam.fov / 80) > 11, vx: c.vx, vz: c.vz }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .075 - Math.sin(e.yaw) * cp * .9, e.y + e.h - (e.flags & F.ADS ? .28 : .46) + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .075 - Math.cos(e.yaw) * cp * .9];
     }
     for (const [id, c] of this.chars) if (this.seen && !this.seen.has(id)) { this.scene.remove(c.root); c.dispose(); this.chars.delete(id); }
   }
@@ -215,11 +235,13 @@ export class Game {
   drawGun(dt, alive, w, speed) {
     const s = this.s, kind = settings.sights[w.id] ?? 'iron';
     if (!w.scope && this.guns[w.id].userData.kind !== kind) { this.rig.remove(this.guns[w.id]); this.rig.add(this.guns[w.id] = gun(w.id, kind)); }
-    const g = this.guns[w.id]; this.guns.forEach(x => { x.visible = x === g; }); if (!alive) return;
+    // Hands full: the gun drops out of view before the bomb comes up
+    const full = this.job ? 1 : 0; this.stow = (this.stow ?? 0) + (full - (this.stow ?? 0)) * damp(full ? 13 : 10, dt); const stowed = this.stow > .75 || this.hands && this.kneel > .3;
+    const g = this.guns[w.id]; this.guns.forEach(x => { x.visible = x === g && !stowed; }); if (!alive) return;
     // The gun is fixed to the view: turning never moves it. Only running, sliding, landing and reloading do.
     const a = s.ads * s.ads * (3 - 2 * s.ads), free = 1 - a;
     this.swing = Math.max(0, (this.swing ?? 0) - dt * 3.4); this.toss = Math.max(0, (this.toss ?? 0) - dt * 3.2);
-    const bob = settings.bob * free * (s.ground && !s.slide ? Math.min(1, speed / 8) : 0), re = s.reload > 0 ? Math.sin(Math.min(1, (1 - s.reload / w.reload) * 1.02) * Math.PI) : 0, low = (s.sw / w.draw) * .3 + (s.mantle ? .16 : 0) + Math.sin(this.toss * Math.PI) * .25, sw = Math.sin(this.swing * Math.PI);
+    const bob = settings.bob * free * (s.ground && !s.slide ? Math.min(1, speed / 8) : 0), re = s.reload > 0 ? Math.sin(Math.min(1, (1 - s.reload / w.reload) * 1.02) * Math.PI) : 0, low = (s.sw / w.draw) * .3 + (s.mantle ? .16 : 0) + this.stow * .6 + Math.sin(this.toss * Math.PI) * .25, sw = Math.sin(this.swing * Math.PI);
     if (this.wasReload && !s.reload && !s.sw) sfx.ready(); this.wasReload = s.reload > 0;
     // Sprinting carries the gun muzzle-up; sliding and falling let it settle low. Any shot or aim brings it straight back.
     const busy = this.sinceShot < .45 || s.prev & B.FIRE || s.ads > .02 || s.reload > 0 || s.sw > 0 || this.swing > 0 || this.toss > 0;
@@ -228,7 +250,9 @@ export class Game {
     const up = this.carry * this.carry * (3 - 2 * this.carry) * free, gl = this.glide * free;
     this.rig.position.set(up * .05 + gl * .03 + lerp(HIP[0], 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16, -g.userData.sight - (w.id > 4 ? .07 : HIP[1]) * free - Math.abs(Math.cos(this.bobT)) * .014 * bob - low - re * .1 - this.dip * .45 * free + this.lift * free - up * .13 - gl * .03 - (w.scope ? .03 * free : 0), (g.userData.hipZ ??= w.id > 4 ? -.46 : (g.userData.aimZ ?? -.2) + HIP[2]) * free + (g.userData.aimZ ?? -.42) * a - sw * .2 - up * .1 - (w.scope ? .13 * free : 0));
     this.rig.rotation.set(-re * .5 - low * 1.2 + up * .5 + this.lift * 1.2 * free, sw * .7 + up * .3, gl * .1 + up * .12 + re * .5);
-    const mine = this.info.get(this.me)?.team ?? 0; if (this.arms?.team !== mine) { if (this.arms) { this.pivot.remove(this.arms.root); this.arms.dispose(); } this.arms = new Arms(mine); this.pivot.add(this.arms.root); } this.arms.update(this.rig, g, w.id, re);
+    const mine = this.info.get(this.me)?.team ?? 0; if (this.arms?.team !== mine) { if (this.arms) { this.pivot.remove(this.arms.root); this.arms.dispose(); } this.arms = new Arms(mine); this.pivot.add(this.arms.root); } this.arms.root.visible = !stowed || !!this.hands && !!this.job;
+    { const fov = lerp(58, this.cam.fov, stowed ? 1 : 0); if (Math.abs(this.gunCam.fov - fov) > .01) { this.gunCam.fov = fov; this.gunCam.updateProjectionMatrix(); } }
+    if (stowed && this.hands) { this.cam.updateMatrixWorld(); this.arms.bomb(IN_VIEW.copy(this.cam.matrixWorld).invert().multiply(this.hands.at), this.hands.grip); } else this.arms.update(this.rig, g, w.id, re);
     if (g.userData.aimMark) { g.userData.aimMark.material.color.set(settings.reticle); g.userData.aimMark.material.opacity = Math.max(0, (a - .35) / .65); }
     this.flash.visible = this.flashT > 0 && s.ads < .5; this.flash.position.set(0, g.userData.bore, g.userData.muzzle - .03); this.flash.rotation.z = s.shots * 2.3; this.flare.position.set(0, g.userData.sight * .8, -.24); this.flare.intensity = this.flashT > 0 ? .5 : 0; this.flashT = Math.max(0, (this.flashT ?? 0) - dt);
   }

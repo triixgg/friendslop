@@ -9,31 +9,22 @@
 <script type="module" src="main.js"></script>
 </head>
 <body>
-<canvas id="view" hidden></canvas>
+<canvas id="view"></canvas>
 
-<main id="home" class="screen">
-  <div class="hero">
-    <h1>friend<br>slop</h1>
-    <p>Small arenas, fast feet, private lobbies. 1v1 up to 4v4.</p>
-  </div>
-  <div class="panel start">
-    <p id="invited" hidden>You've been invited. Pick a name and join.</p>
-    <label for="name">Name</label><input id="name" maxlength="16" autocomplete="nickname" placeholder="Player">
-    <form id="join-form"><label for="join-code">Lobby code</label><div class="inline"><input id="join-code" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE"><button>Join lobby</button></div></form>
-    <p id="solo-note" hidden>Test version: just you and bots, in this page. Needs a keyboard and mouse.</p>
-    <button id="create" class="main">Create a private lobby</button>
-    <button class="open-settings link">Settings and keybinds</button>
-    <small class="credits"><a href="https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608" target="_blank" rel="noopener">Mp5</a> model by <a href="https://sketchfab.com/LongNguyen89" target="_blank" rel="noopener">Long Nguyễn</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, realigned and relit. <a href="https://sketchfab.com/3d-models/player-model-da670d71c2dc4b3387fa67a7c53c1665" target="_blank" rel="noopener">Player model</a> by <a href="https://sketchfab.com/Just8" target="_blank" rel="noopener">Just8</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, recoloured, simplified and rigged. <a href="https://sketchfab.com/3d-models/ar15-4728f22de29a43a3bc222f8389005ca2" target="_blank" rel="noopener">AR15</a> by TORI106, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, and <a href="https://sketchfab.com/3d-models/yj12-3-tactical-shotgunmodernized-type-97-2-de4b7fbea19b44dea56573a854b6b569" target="_blank" rel="noopener">YJ12-3 shotgun</a> by SpinningBolt, <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>, both simplified. Glock 19 Gen 6 by AisuruArmy. Pistol shot by SFX Producer. Metal footsteps by freesound_community (Pixabay). Materials from Poly Haven and ambientCG, CC0.</small>
-  </div>
-</main>
-
-<main id="lobby" class="screen" hidden>
-  <header><div><small>Lobby code</small><strong id="code"></strong></div><button id="copy">Copy invite link</button><span class="grow"></span><button class="fullscreen">Fullscreen</button><button class="open-settings">Settings</button><button id="leave">Leave</button></header>
-  <div class="cols">
-    <section><div id="teams"></div><p id="alike" hidden>These two colors look alike. Pick ones that are easy to tell apart.</p><h2>Your loadout</h2><div id="loadout" class="loadout"></div></section>
-    <section class="panel"><h2>Match settings</h2><canvas id="map-plan" width="528" height="360" aria-label="Map plan"></canvas><p id="map-blurb"></p><div id="rules"></div></section>
-  </div>
-  <footer><button id="start" class="main">Start match</button><p id="wait"></p></footer>
+<main id="lobby" class="screen" data-panel="">
+  <div id="tags"></div>
+  <header id="top"><div class="brand"><b>friendslop</b><small>Private lobbies, 1v1 to 4v4</small></div><span class="grow"></span>
+    <label class="who"><i></i><span>Name</span><input id="name" maxlength="16" autocomplete="nickname" spellcheck="false" placeholder="Player"></label>
+    <button class="chip" data-panel="lobby" aria-label="Players in the lobby"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm7.5 0a3 3 0 1 0-1.6-5.5 5 5 0 0 1 0 5zM2 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5zm16 0h4c0-3.5-2-6-5.5-6 1 1.5 1.5 3.5 1.5 6z"/></svg><span id="count">1/4</span></button>
+    <button class="chip fullscreen" aria-label="Fullscreen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6v2.5H5.5V9zM15 3h6v6h-2.5V5.5H15zM3 15h2.5v3.5H9V21H3zm15.5 0H21v6h-6v-2.5h3.5z"/></svg></button>
+    <button class="chip open-settings" aria-label="Settings and keybinds"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M10 2h4l.6 2.7 1.7.7 2.3-1.5 2.8 2.8-1.5 2.3.7 1.7 2.7.6v4l-2.7.6-.7 1.7 1.5 2.3-2.8 2.8-2.3-1.5-1.7.7L14 22h-4l-.6-2.7-1.7-.7-2.3 1.5-2.8-2.8 1.5-2.3-.7-1.7L.7 14v-4l2.7-.6.7-1.7-1.5-2.3 2.8-2.8 2.3 1.5 1.7-.7zm2 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z"/></svg></button></header>
+  <aside id="cards">
+    <button id="next" data-panel="match"><span id="next-pic"></span><span class="cap">Next match</span><b id="next-map"></b><span id="next-list"></span></button>
+  </aside>
+  <section id="panel" hidden aria-labelledby="panel-title"><header><h2 id="panel-title"></h2><button id="panel-close" aria-label="Close">✕</button></header><div id="panel-body"></div></section>
+  <nav id="menu" aria-label="Main menu"><button data-panel="lobby">Lobby</button><button data-panel="teams">Team settings</button><button data-panel="match">Match settings</button><button id="start" disabled><span>Start match</span><small></small></button></nav>
+  <button id="edit" class="main" data-panel="loadout">Edit loadout</button>
+  <footer><button class="link" id="credits-open">Credits</button></footer>
 </main>
 
 <div id="hud" hidden>
@@ -47,6 +38,7 @@
     <div class="mid"><b id="time"></b><div><span id="n0"></span><small id="goal"></small><span id="n1"></span></div></div>
     <div class="side" id="theirs"><div><span><b id="s1">0</b><small id="g1"></small></span><div class="thin"><i id="p1"></i></div></div><i class="crest"></i></div>
   </div>
+  <div id="mini"><canvas id="radar" aria-label="Minimap"></canvas></div>
   <div id="feed"></div><div id="net"></div>
   <div id="corner"><div id="mates"></div>
     <div id="vitals"><span><b id="hp"></b><small id="hpmax"></small></span><div id="hpbar" class="segs"></div><em id="self"></em></div></div>
@@ -66,6 +58,7 @@
   <div class="set-main"><div id="settings-body"></div><aside id="about"><h2 id="about-name"></h2><p id="about-text"></p></aside></div>
   <footer><button id="settings-reset">Reset everything</button><small>Saved in this browser</small><span class="grow"></span><button id="settings-close" class="main">Done</button></footer>
 </div>
+<div id="credits" class="over" hidden><div class="panel"><h2>Credits</h2><p><a href="https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608" target="_blank" rel="noopener">Mp5</a> model by <a href="https://sketchfab.com/LongNguyen89" target="_blank" rel="noopener">Long Nguyễn</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, realigned and relit. <a href="https://sketchfab.com/3d-models/player-model-da670d71c2dc4b3387fa67a7c53c1665" target="_blank" rel="noopener">Player model</a> by <a href="https://sketchfab.com/Just8" target="_blank" rel="noopener">Just8</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, recoloured, simplified and rigged. <a href="https://sketchfab.com/3d-models/ar15-4728f22de29a43a3bc222f8389005ca2" target="_blank" rel="noopener">AR15</a> by TORI106, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, and <a href="https://sketchfab.com/3d-models/yj12-3-tactical-shotgunmodernized-type-97-2-de4b7fbea19b44dea56573a854b6b569" target="_blank" rel="noopener">YJ12-3 shotgun</a> by SpinningBolt, <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>, both simplified. Glock 19 Gen 6 by AisuruArmy. Pistol shot by SFX Producer. Metal footsteps by freesound_community (Pixabay). Materials from Poly Haven and ambientCG, CC0. Lettering: Barlow Condensed by The Barlow Project Authors, <a href="https://openfontlicense.org" target="_blank" rel="noopener">SIL OFL 1.1</a>.</p><button id="credits-close" class="main">Close</button></div></div>
 <div id="toast" role="status" hidden></div>
 </body>
 </html>
