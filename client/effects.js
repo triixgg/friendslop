@@ -45,8 +45,8 @@ export class Effects {
   }
   boom(p) { this.balls.add({ p, t: 0, color: 0xffb35c }); this.sparks(p, 70, [0, .5, 0], 17); this.stars.add({ p, t: .16, life: .16, s: 5, a: 1 }); this.puff(p, 4, 0x9a9086, 1.6); this.burst(p, 20, 0x5b5f63, 9); }
   update(dt, cam) {
-    this.stars.each(t => { if (t.t <= 0) return false; // aged after drawing, so even a slow frame shows it once
-      Q.copy(cam.quaternion).multiply(R.setFromAxisAngle(UP, t.a)); M.compose(P.set(...t.p), Q, S.setScalar(t.s * (.55 + .45 * t.t / t.life))); t.t -= dt; return true; });
+    this.stars.each(t => { if (t.t <= 0) return false; // a flash right in front of you stays small, so it never hides the view; aged after drawing, so even a slow frame shows it once
+      Q.copy(cam.quaternion).multiply(R.setFromAxisAngle(UP, t.a)); M.compose(P.set(...t.p), Q, S.setScalar(Math.min(t.s, cam.position.distanceTo(P) * .45) * (.55 + .45 * t.t / t.life))); t.t -= dt; return true; });
     this.brass.each(b => { b.t -= dt; if (b.t <= 0) return false; b.v[1] -= 9 * dt; for (let i = 0; i < 3; i++) b.p[i] += b.v[i] * dt; M.compose(P.set(...b.p), Q.setFromAxisAngle(V.set(.6, .3, .74), b.a + b.t * b.spin), S.setScalar(1)); return true; });
     for (const s of this.smoke) if (s.visible) { const u = s.userData; u.t += dt / u.life; if (u.t >= 1) { s.visible = false; continue; } s.position.y += dt * .25; s.scale.setScalar(u.size * (.45 + .75 * Math.sqrt(u.t))); s.material.opacity = .75 * (1 - u.t) ** 1.5; }
     this.tr.each(t => { t.at += dt * 190; const a = Math.max(0, t.at - 7), b = Math.min(t.d, t.at); if (a >= t.d) return false; const m = (a + b) / 2; Q.setFromUnitVectors(UP, V.set(...t.dir)); M.compose(P.set(t.a[0] + t.dir[0] * m, t.a[1] + t.dir[1] * m, t.a[2] + t.dir[2] * m), Q, S.set(.022, .022, Math.max(.01, b - a))); return true; });

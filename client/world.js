@@ -31,6 +31,13 @@ function patch(mat, kind, low) {
 
 /** What night changes: moonlight and floodlights instead of the sun. */
 const NIGHT = { night: true, sky: [0x1b2c52, 0x33466e], sunColor: 0xb9cdf5 };
+/** Cuts a big mesh into square blocks that share its points, so blocks out of view cost nothing. */
+function blocks(geo, size) {
+  const ix = geo.index.array, p = geo.attributes.position.array; if (!size || ix.length < 6000) return [geo]; const lists = new Map();
+  for (let i = 0; i < ix.length; i += 3) { const k = Math.floor((p[ix[i] * 3] + p[ix[i + 1] * 3] + p[ix[i + 2] * 3]) / 3 / size) * 100 + Math.floor((p[ix[i] * 3 + 2] + p[ix[i + 1] * 3 + 2] + p[ix[i + 2] * 3 + 2]) / 3 / size); if (!lists.has(k)) lists.set(k, []); lists.get(k).push(ix[i], ix[i + 1], ix[i + 2]); }
+  return [...lists.values()].map(l => { const g = new THREE.BufferGeometry(), b = new THREE.Box3(), v = new THREE.Vector3(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(l); for (const i of l) b.expandByPoint(v.fromArray(p, i * 3)); g.boundingBox = b; g.boundingSphere = b.getBoundingSphere(new THREE.Sphere()); return g; });
+}
+
 /** renderer is optional: without it there are no reflections from the sky. time: 'day' or 'night'. */
 export function buildWorld(place, renderer, time = 'day') {
   const night = time === 'night', map = night ? { ...place, ...NIGHT } : place, lamps = [];
@@ -94,7 +101,8 @@ export function buildWorld(place, renderer, time = 'day') {
     const mat = tex === 'glow' || tex === 'lit' ? new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xffffff }) : low ? tex === 'glass' ? new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 90, specular: 0x9ab4c0 }) : patch(new THREE.MeshLambertMaterial({ ...surface(tex, false), vertexColors: true }), tex, true)
       : tex === 'glass' ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .08, metalness: .55, envMapIntensity: 1.6 }) : patch(new THREE.MeshStandardMaterial({ ...surface(tex, true), vertexColors: true, metalness: metal ? .12 : 0 }), tex, false);
     if (tex === 'glow') mat.color.setScalar(low ? 1.4 : 5); if (tex === 'lit') mat.color.setScalar(1.1);
-    const m = new THREE.Mesh(geo, mat); m.castShadow = !flat; m.receiveShadow = tex !== 'glow' && tex !== 'lit'; m.matrixAutoUpdate = false; if (!flat) mat.shadowSide = THREE.FrontSide; root.add(m);
+    if (!flat) mat.shadowSide = THREE.FrontSide;
+    for (const part of blocks(geo, map.bounds[0] > 40 ? 52 : 0)) { const m = new THREE.Mesh(part, mat); m.castShadow = !flat; m.receiveShadow = !flat || tex === 'glass'; m.matrixAutoUpdate = false; root.add(m); }
   }
   root.add(new THREE.HemisphereLight(new THREE.Color(map.sky[0]).lerp(new THREE.Color(0xf3ece2), map.indoor ? .72 : .35), 0xb89c84, night ? low || !renderer ? 2.1 : 1.6 : (map.indoor ? 2.4 : 1.15) + (low || !renderer ? .5 : 0)));
   const sun = new THREE.DirectionalLight(map.sunColor, night ? 1.7 : map.indoor ? 3.4 : 4.6), reach = Math.hypot(...map.bounds) + 3;
