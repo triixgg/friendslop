@@ -225,6 +225,8 @@ export const fitting = () => ({ model, frame, TRIGGER, trigger: fist(1.25, 1.35,
 export function gripOf(g, id) {
   if (id === 'frag') return FRAG_GRIP;
   // Pistols: the firing hand sits high under the slide, and the free hand closes round the front of it with both thumbs forward.
+  // The revolver's handle is further back, lower and thinner at the front, so both hands follow it there.
+  if (id === 6) return { R: { fingers: fist(1.25, 1.5, [-.05, .1, .3]), palm: [.021, -.044, .08], along: [-.3, .06, -.95], face: [-.95, -.04, -.3], thumb: [-.62, .02, -.78] }, L: { fingers: fist(1.4, 1.5), palm: [-.031, -.066, .046], along: [.2, .3, -.93], face: [1, -.04, .2], thumb: [.16, .24, -.96] } };
   if (WEAPONS[id].slot) return { R: { fingers: fist(1.2, 1.5, BESIDE), palm: [.021, -.018, .024], along: [-.3, .06, -.95], face: [-.95, -.04, -.3], thumb: [-.62, .02, -.78] }, L: { fingers: fist(1.4, 1.5), palm: [-.031, -.04, -.012], along: [.2, .3, -.93], face: [1, -.04, .2], thumb: [.16, .24, -.96] } };
   return GRIPS[id];
 }
