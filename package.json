@@ -1,0 +1,14 @@
+{
+  "name": "friendslop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Private-lobby arena FPS for small teams, playable in the browser",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node --test --test-force-exit test/*.test.js"
+  },
+  "engines": { "node": ">=20" },
+  "dependencies": { "three": "^0.188.0", "ws": "^8.23.4" }
+}

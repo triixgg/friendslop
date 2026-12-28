@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>friendslop</title>
+<link rel="icon" href="icon.svg"><link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "/vendor/three.module.js" } }</script>
+<link rel="modulepreload" href="/vendor/three.module.js"><link rel="modulepreload" href="/vendor/three.core.js">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<canvas id="view" hidden></canvas>
+
+<main id="home" class="screen">
+  <div class="hero">
+    <h1>friend<br>slop</h1>
+    <p>Small arenas, fast feet, private lobbies. 1v1 up to 4v4.</p>
+  </div>
+  <div class="panel start">
+    <p id="invited" hidden>You've been invited. Pick a name and join.</p>
+    <label for="name">Name</label><input id="name" maxlength="16" autocomplete="nickname" placeholder="Player">
+    <form id="join-form"><label for="join-code">Lobby code</label><div class="inline"><input id="join-code" maxlength="5" autocomplete="off" spellcheck="false" placeholder="ABCDE"><button>Join lobby</button></div></form>
+    <button id="create" class="main">Create a private lobby</button>
+    <button class="open-settings link">Settings and keybinds</button>
+  </div>
+</main>
+
+<main id="lobby" class="screen" hidden>
+  <header><div><small>Lobby code</small><strong id="code"></strong></div><button id="copy">Copy invite link</button><span class="grow"></span><button class="fullscreen">Fullscreen</button><button class="open-settings">Settings</button><button id="leave">Leave</button></header>
+  <div class="cols">
+    <section><div id="teams"></div><h2>Your loadout</h2><div id="loadout" class="loadout"></div></section>
+    <section class="panel"><h2>Match settings</h2><canvas id="map-plan" width="528" height="360" aria-label="Map plan"></canvas><p id="map-blurb"></p><div id="rules"></div></section>
+  </div>
+  <footer><button id="start" class="main">Start match</button><p id="wait"></p></footer>
+</main>
+
+<div id="hud" hidden>
+  <div id="scope" hidden></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><b></b></div><div id="dot"></div><div id="hitmark"><i></i><i></i></div>
+  <div id="hurts"></div><div id="nums"></div>
+  <div id="score"><b id="s0">0</b><div><span id="time"></span><small id="goal"></small></div><b id="s1">0</b></div>
+  <div id="feed"></div><div id="net"></div>
+  <div id="vitals"><b id="hp"></b><div class="bar"><i id="hpbar"></i></div></div>
+  <div id="ammo"><span id="gun"></span><div><b id="mag"></b> <small id="cap"></small></div><span id="frag">Frag</span></div>
+  <div id="banner"><b id="big"></b><span id="sub"></span></div>
+  <div id="death" hidden><b id="killer"></b><span id="respawn"></span></div>
+  <div id="board" hidden></div>
+</div>
+
+<div id="pause" class="over" hidden><div class="panel">
+  <div class="inline"><button id="resume" class="main">Play</button><button class="open-settings">Settings</button><button class="fullscreen">Fullscreen</button><button id="pause-host" hidden>End match</button><button id="pause-leave">Leave lobby</button></div>
+  <p>Loadout changes apply the next time you spawn. The match keeps running while this is open.</p><div id="pause-loadout" class="loadout"></div>
+</div></div>
+
+<div id="settings" class="over" role="dialog" aria-label="Settings" hidden><div class="panel">
+  <header><nav id="tabs"></nav><span class="grow"></span><button id="settings-close" class="main">Done</button></header><div id="settings-body"></div><footer><button id="settings-reset" class="link">Reset everything</button><small>Saved in this browser.</small></footer>
+</div></div>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

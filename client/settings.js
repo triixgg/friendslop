@@ -1,0 +1,61 @@
+import { B } from '../shared/sim.js';
+
+// One mouse count turns the view by sens * BASE degrees: the same scale CS2 and Apex use.
+export const BASE = 0.022;
+export const SCALES = { 'CS2 / Apex': 0.022, 'Valorant': 0.07, 'Overwatch 2': 0.0066 };
+
+export const ACTIONS = [
+  ['forward', 'Move forward', B.FWD, ['KeyW']], ['back', 'Move back', B.BACK, ['KeyS']], ['left', 'Move left', B.LEFT, ['KeyA']], ['right', 'Move right', B.RIGHT, ['KeyD']],
+  ['jump', 'Jump / mantle', B.JUMP, ['Space', 'WheelDown']], ['crouch', 'Crouch / slide', B.CROUCH, ['KeyC', 'ControlLeft']], ['sprint', 'Sprint', B.SPRINT, ['ShiftLeft']],
+  ['fire', 'Fire', B.FIRE, ['Mouse0']], ['ads', 'Aim down sights', B.ADS, ['Mouse2']], ['reload', 'Reload', B.RELOAD, ['KeyR']],
+  ['melee', 'Melee', B.MELEE, ['KeyV', 'Mouse3']], ['nade', 'Frag grenade', B.NADE, ['KeyG', 'Mouse4']],
+  ['slot1', 'Primary weapon', B.SLOT1, ['Digit1']], ['slot2', 'Secondary weapon', B.SLOT2, ['Digit2']], ['swap', 'Swap weapon', B.SWAP, ['KeyQ']],
+  ['scores', 'Scoreboard', 0, ['Tab']], ['loadout', 'Change loadout', 0, ['KeyB']],
+].map(([id, label, bit, def]) => ({ id, label, bit, def }));
+
+export const DEFAULTS = {
+  name: '',
+  sensX: 1.5, sensY: 1.5, linkSens: true, adsSens: 1, scopeSens: 1, adsScale: 'fov', invertY: false, rawInput: true, dpi: 800,
+  adsMode: 'hold', crouchMode: 'hold', sprintMode: 'auto',
+  fov: 103, adsFov: true, renderScale: 1, shadows: true, antialias: true, bob: 0.6, sway: 1, showFps: true, dmgNumbers: true,
+  crossColor: '#ffffff', crossSize: 6, crossGap: 4, crossWidth: 2, crossDot: false, crossOutline: true, crossSpread: true,
+  volume: 0.6, hitVolume: 0.8,
+  primary: 0, secondary: 5,
+};
+const KEY = 'friendslop.settings.v1';
+const defBinds = () => Object.fromEntries(ACTIONS.map(a => [a.id, [a.def[0] ?? null, a.def[1] ?? null]]));
+
+export const settings = { ...DEFAULTS, binds: defBinds() };
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
+  for (const k of Object.keys(DEFAULTS)) if (typeof saved[k] === typeof DEFAULTS[k]) settings[k] = saved[k];
+  for (const a of ACTIONS) if (Array.isArray(saved.binds?.[a.id])) settings.binds[a.id] = saved.binds[a.id].slice(0, 2);
+} catch { /* unreadable settings fall back to defaults */ }
+
+const listeners = new Set();
+export const onSettings = fn => { listeners.add(fn); fn(settings); };
+export function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* private mode */ }
+  for (const fn of listeners) fn(settings);
+}
+export function resetBinds() { settings.binds = defBinds(); save(); }
+export function resetAll() { const keep = settings.name; Object.assign(settings, DEFAULTS, { name: keep }); resetBinds(); }
+
+/** Bind an input to an action slot, taking it off whatever used it before. Returns that action's label. */
+export function bind(id, slot, code) {
+  let lost = null;
+  if (code) for (const a of ACTIONS) settings.binds[a.id] = settings.binds[a.id].map((c, i) => {
+    if (c !== code || (a.id === id && i === slot)) return c;
+    if (a.id !== id) lost = a.label;
+    return null;
+  });
+  settings.binds[id][slot] = code;
+  save();
+  return lost;
+}
+export function keyName(code) {
+  if (!code) return '—';
+  const m = { Mouse0: 'Left click', Mouse1: 'Middle click', Mouse2: 'Right click', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5', WheelUp: 'Wheel up', WheelDown: 'Wheel down', Space: 'Space', ShiftLeft: 'L Shift', ShiftRight: 'R Shift', ControlLeft: 'L Ctrl', ControlRight: 'R Ctrl', AltLeft: 'L Alt', AltRight: 'R Alt' };
+  return m[code] ?? code.replace(/^Key|^Digit/, '').replace(/^Arrow/, '').replace(/^Numpad/, 'Num ');
+}
+export const cm360 = sens => 360 / (sens * BASE) / settings.dpi * 2.54;

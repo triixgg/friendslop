@@ -1,0 +1,254 @@
+// The player simulation. The server runs it as the truth; the client runs the same code to predict.
+// Anything here must depend only on (state, command, context) or prediction will drift.
+import { WEAPONS, MELEE, NADE } from './weapons.js';
+import { RADIUS, blocked, move, topAt, raycast } from './physics.js';
+
+export const TICK = 120, DT = 1 / TICK;                       // simulation steps per second
+export const STAND = 1.75, CROUCH = 1.1, EYE = 0.14;
+export const B = { FWD: 1, BACK: 2, LEFT: 4, RIGHT: 8, JUMP: 16, CROUCH: 32, SPRINT: 64, FIRE: 128, ADS: 256, RELOAD: 512, MELEE: 1024, NADE: 2048, SLOT1: 4096, SLOT2: 8192, SWAP: 16384 };
+
+export const MOVE = {
+  walk: 6.0, sprint: 7.9, crouch: 3.4, adsMul: 0.88,
+  accel: 16, friction: 11, stopSpeed: 3,
+  gravity: 21, jump: 7.4, coyote: 0.09,
+  airAccel: 3.2, strafeCap: 1.1, strafeAccel: 55, maxSpeed: 14.5,
+  slideMin: 5.2, slideBoost: 3.4, slideTop: 11.8, slideDrag: 4.6, slideEnd: 3.8, slideCd: 0.75, slideSteer: 1.6,
+  mantleReach: 1.5, mantleSpeed: 6.6,
+};
+
+// Order here is the wire order of the player's own state.
+export const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'h', 'ground', 'air', 'slide', 'slideCd', 'mantle', 'mx', 'mz', 'prev',
+  'alive', 'frozen', 'life', 'slot', 'w0', 'w1', 'a0', 'a1', 'cd', 'reload', 'sw', 'ads', 'shots', 'cool', 'melee', 'nades', 'nadeCd', 'trigger'];
+
+export function newState() {
+  const s = {};
+  for (const f of FIELDS) s[f] = 0;
+  s.h = STAND; s.w1 = 5;
+  return s;
+}
+export function spawnState(s, [x, y, z], w0, w1) {
+  const life = (s.life + 1) % 1e6, frozen = s.frozen;
+  Object.assign(s, newState(), { x, y: y + 0.01, z, alive: 1, life, frozen, w0, w1, a0: WEAPONS[w0].mag, a1: WEAPONS[w1].mag, nades: NADE.count });
+}
+export const weaponOf = s => WEAPONS[s.slot ? s.w1 : s.w0];
+export const eyeY = s => s.y + s.h - EYE;
+
+export function lookDir(yaw, pitch) {
+  const c = Math.cos(pitch);
+  return [-Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c];
+}
+function rand(n) {                                            // small integer hash to 0..1
+  n = Math.imul(n ^ (n >>> 15), 0x2c1b3c6d); n = Math.imul(n ^ (n >>> 12), 0x297a2d39);
+  return ((n ^ (n >>> 15)) >>> 0) / 4294967296;
+}
+/** Pellet directions for a shot. Seeded by the command number so both sides agree. */
+export function shotDirs(w, spread, yaw, pitch, seq) {
+  const out = [];
+  for (let i = 0; i < w.pellets; i++) {
+    const a = rand(seq * 31 + i * 7 + 1) * Math.PI * 2, r = Math.sqrt(rand(seq * 17 + i * 13 + 5)) * spread;
+    const [fx, fy, fz] = lookDir(yaw, pitch), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const u = [Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), Math.cos(yaw) * Math.sin(pitch)];
+    const cx = Math.cos(a) * r, cy = Math.sin(a) * r;
+    const x = fx + rx * cx + u[0] * cy, y = fy + u[1] * cy, z = fz + rz * cx + u[2] * cy;
+    const l = Math.hypot(x, y, z);
+    out.push([x / l, y / l, z / l]);
+  }
+  return out;
+}
+export function spreadOf(s, w) {
+  const speed = Math.hypot(s.vx, s.vz);
+  const hip = w.hip * (1 + Math.min(1, speed / 9) * 0.45 + (s.ground ? 0 : 0.35)) * (s.h < 1.4 && s.ground ? 0.8 : 1);
+  return hip + (w.ads - hip) * s.ads + w.bloom * Math.min(s.shots, 8);
+}
+
+/**
+ * Advance one player by one tick.
+ * cmd: { seq, btn, yaw, pitch }   ctx: { solids, speed }
+ * on:  optional callbacks { fire, melee, nade, jump, land, slide, mantle, reload, swap, dry }
+ */
+export function step(s, cmd, ctx, on = null) {
+  if (!s.alive) { s.prev = cmd.btn; return; }
+  let btn = cmd.btn;
+  if (s.frozen) btn &= ~(B.FWD | B.BACK | B.LEFT | B.RIGHT | B.JUMP | B.CROUCH | B.FIRE | B.MELEE | B.NADE);
+  const pressed = btn & ~s.prev;
+  s.prev = btn;
+  movement(s, btn, pressed, cmd.yaw, ctx, on);
+  weapons(s, btn, pressed, cmd, on);
+}
+
+function accelerate(s, wx, wz, speed, rate) {
+  const add = speed - (s.vx * wx + s.vz * wz);
+  if (add <= 0) return;
+  const a = Math.min(add, rate * speed * DT);
+  s.vx += wx * a; s.vz += wz * a;
+}
+
+function movement(s, btn, pressed, yaw, ctx, on) {
+  const M = MOVE, solids = ctx.solids, w = weaponOf(s);
+  const f = (btn & B.FWD ? 1 : 0) - (btn & B.BACK ? 1 : 0), r = (btn & B.RIGHT ? 1 : 0) - (btn & B.LEFT ? 1 : 0);
+  const sin = Math.sin(yaw), cos = Math.cos(yaw), n = f && r ? Math.SQRT1_2 : 1;
+  const wx = (-sin * f + cos * r) * n, wz = (-cos * f - sin * r) * n, wish = f || r;
+  s.slideCd = Math.max(0, s.slideCd - DT);
+
+  if (s.mantle) {                                             // pull up, then hop over the edge
+    s.vx = s.vz = 0; s.vy = M.mantleSpeed;
+    s.y += s.vy * DT;
+    if (s.y >= s.mantle) {
+      s.y = s.mantle; s.mantle = 0; s.vy = 0;
+      const v = M.sprint * 0.8;
+      s.vx = s.mx * v; s.vz = s.mz * v;
+    }
+    return;
+  }
+
+  // Stance
+  const wantLow = !!(btn & B.CROUCH);
+  if (wantLow) s.h = Math.max(CROUCH, s.h - 7 * DT);
+  else if (s.h < STAND) {
+    const h = Math.min(STAND, s.h + 6 * DT);
+    if (!blocked(solids, s.x, s.y + 0.01, s.z, h)) s.h = h;
+  }
+  const low = s.h < 1.45;
+  let speed = Math.hypot(s.vx, s.vz);
+
+  if (s.ground) {
+    s.air = 0;
+    if (wantLow && !s.slide && speed > M.slideMin) {
+      s.slide = 1;
+      if (!s.slideCd) {
+        const to = Math.max(speed, Math.min(speed + M.slideBoost, M.slideTop * ctx.speed));
+        s.vx *= to / speed; s.vz *= to / speed; speed = to;
+        s.slideCd = M.slideCd;
+      }
+      on?.slide?.();
+    }
+  } else s.air += DT;
+  if (s.slide && (!wantLow || (s.ground && speed < M.slideEnd))) s.slide = 0;
+
+  // Jumping comes before friction, so a hop timed on landing (or held) keeps all its speed.
+  const canJump = s.ground || (s.air < M.coyote && s.vy <= 0);
+  if (btn & B.JUMP && canJump && !blocked(solids, s.x, s.y + 0.05, s.z, s.h)) {
+    s.vy = M.jump; s.ground = 0; s.air = 1; s.slide = 0;
+    on?.jump?.();
+  }
+
+  if (s.ground) {
+    if (s.slide) {
+      const k = Math.max(0, speed - M.slideDrag * DT) / (speed || 1);
+      s.vx *= k; s.vz *= k;
+      if (wish) {                                             // steer without gaining speed
+        const nx = s.vx + wx * M.slideSteer * 6 * DT, nz = s.vz + wz * M.slideSteer * 6 * DT, l = Math.hypot(nx, nz) || 1, keep = speed * k;
+        s.vx = nx / l * keep; s.vz = nz / l * keep;
+      }
+    } else {
+      if (speed > 0) {
+        const k = Math.max(0, speed - Math.max(speed, M.stopSpeed) * M.friction * DT) / speed;
+        s.vx *= k; s.vz *= k;
+      }
+      if (wish) {
+        const sprint = btn & B.SPRINT && f > 0 && !low;
+        let v = low ? M.crouch : sprint ? M.sprint : M.walk;
+        v *= ctx.speed * w.move * (1 - (1 - M.adsMul) * s.ads);
+        accelerate(s, wx, wz, v, M.accel);
+      }
+    }
+  } else {
+    s.vy -= M.gravity * DT;
+    if (wish) {
+      accelerate(s, wx, wz, M.walk * ctx.speed, M.airAccel);
+      const add = M.strafeCap - (s.vx * wx + s.vz * wz);      // air strafing: turn with the key to carve and gain
+      if (add > 0) { const a = Math.min(add, M.strafeAccel * DT); s.vx += wx * a; s.vz += wz * a; }
+    }
+  }
+  const cap = M.maxSpeed * ctx.speed, now = Math.hypot(s.vx, s.vz);
+  if (now > cap) { s.vx *= cap / now; s.vz *= cap / now; }
+
+  const wasGround = s.ground, fall = s.vy;
+  const floor = move(solids, s, DT);
+  if (s.ground && !wasGround) on?.land?.(-fall);
+  if (floor?.dir && s.slide) {                                // ramps feed a slide downhill and eat it uphill
+    const ax = floor.dir[1] === 'x', up = floor.dir[0] === '+' ? 1 : -1;
+    const g = (floor.y1 - floor.y0) / (ax ? floor.x1 - floor.x0 : floor.z1 - floor.z0);
+    s[ax ? 'vx' : 'vz'] -= up * g * M.gravity * 0.9 * DT;
+  }
+
+  // Mantle: airborne, holding jump and forward into a ledge
+  if (!s.ground && btn & B.JUMP && f > 0 && s.vy < 4.5) {
+    const px = s.x - sin * (RADIUS + 0.3), pz = s.z - cos * (RADIUS + 0.3);
+    let top = 0, found = false;
+    for (const b of solids) {
+      if (b.clip || px < b.x0 || px > b.x1 || pz < b.z0 || pz > b.z1) continue;
+      const t = topAt(b, px, pz);
+      if (t > s.y + 0.4 && t <= s.y + M.mantleReach && b.y0 < s.y + s.h && (!found || t > top)) { top = t; found = true; }
+    }
+    if (found && !blocked(solids, px, top + 0.01, pz, CROUCH, 0.2) && !blocked(solids, s.x, top + 0.01, s.z, CROUCH)) {
+      s.mantle = top + 0.02; s.mx = -sin; s.mz = -cos; s.slide = 0; s.h = CROUCH;
+      on?.mantle?.();
+    }
+  }
+}
+
+function weapons(s, btn, pressed, cmd, on) {
+  s.melee = Math.max(0, s.melee - DT);
+  s.nadeCd = Math.max(0, s.nadeCd - DT);
+  s.sw = Math.max(0, s.sw - DT);
+  s.cd -= DT;
+  s.cool += DT;
+  if (s.cool > 0.22) s.shots = 0;
+
+  let slot = s.slot;
+  if (pressed & B.SLOT1) slot = 0;
+  if (pressed & B.SLOT2) slot = 1;
+  if (pressed & B.SWAP) slot = 1 - slot;
+  if (slot !== s.slot) {
+    s.slot = slot; s.reload = 0; s.shots = 0; s.ads = 0; s.cd = 0;
+    s.sw = weaponOf(s).draw;
+    on?.swap?.();
+  }
+  const w = weaponOf(s), ammo = s.slot ? 'a1' : 'a0';
+
+  const busy = s.sw > 0 || s.melee > MELEE.cd - 0.35 || s.nadeCd > NADE.cd - 0.3 || s.mantle;
+  const aim = btn & B.ADS && !busy && !s.reload;
+  s.ads = aim ? Math.min(1, s.ads + DT / w.adsTime) : Math.max(0, s.ads - DT / (w.adsTime * 0.8));
+
+  if (s.reload > 0) {
+    s.reload -= DT;
+    if (s.reload <= 0) { s.reload = 0; s[ammo] = w.mag; }
+  }
+  if (pressed & B.MELEE && !s.melee && !s.mantle) { s.melee = MELEE.cd; s.reload = 0; on?.melee?.(cmd); return; }
+  if (pressed & B.NADE && s.nades > 0 && !s.nadeCd && !s.mantle) { s.nades--; s.nadeCd = NADE.cd; s.reload = 0; on?.nade?.(cmd); return; }
+  if (busy) return;
+
+  const wantsReload = pressed & B.RELOAD && s[ammo] < w.mag;
+  if (!s.reload && (wantsReload || (s[ammo] === 0 && s.cd < 0 && btn & B.FIRE))) {
+    if (s[ammo] === 0 && !wantsReload) on?.dry?.();
+    s.reload = w.reload; on?.reload?.(w);
+    return;
+  }
+  // Semi-auto guns accept a click made slightly early, so fast clicking never drops shots.
+  if (pressed & B.FIRE) s.trigger = 1;
+  if (!(btn & B.FIRE)) s.trigger = 0;
+  const pull = w.auto ? btn & B.FIRE : s.trigger;
+  if (pull && s.cd <= 0 && s[ammo] > 0 && !s.reload) {
+    const spread = spreadOf(s, w);
+    s.cd = Math.max(s.cd, -DT) + 60 / w.rpm;
+    s[ammo]--; s.shots++; s.cool = 0; s.trigger = 0;
+    on?.fire?.({ w, spread, seq: cmd.seq, yaw: cmd.yaw, pitch: cmd.pitch, n: s.shots });
+  }
+}
+
+// ---- Grenades: simple bouncing points, stepped the same way everywhere.
+export function throwNade(s, yaw, pitch) {
+  const [dx, dy, dz] = lookDir(yaw, Math.min(1.5, pitch + 0.12)), v = NADE.speed;
+  return { x: s.x, y: eyeY(s), z: s.z, vx: dx * v + s.vx * 0.5, vy: dy * v + Math.max(0, s.vy) * 0.3, vz: dz * v + s.vz * 0.5, t: NADE.fuse };
+}
+export function stepNade(g, solids) {
+  g.t -= DT;
+  g.vy -= 18 * DT;
+  const v = Math.hypot(g.vx, g.vy, g.vz), d = v * DT;
+  if (d < 1e-5) return;
+  const hit = raycast(solids, g.x, g.y, g.z, g.vx / v, g.vy / v, g.vz / v, d + 0.08);
+  if (!hit) { g.x += g.vx * DT; g.y += g.vy * DT; g.z += g.vz * DT; return; }
+  const into = g.vx * hit.nx + g.vy * hit.ny + g.vz * hit.nz;
+  g.vx = (g.vx - 1.45 * into * hit.nx) * 0.8; g.vy = (g.vy - 1.45 * into * hit.ny) * 0.8; g.vz = (g.vz - 1.45 * into * hit.nz) * 0.8;
+}

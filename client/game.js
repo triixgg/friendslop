@@ -1,0 +1,211 @@
+// The match as seen by one player: prediction, reconciliation, interpolation, camera and viewmodel.
+import * as THREE from 'three';
+import { MAPS } from '../shared/maps.js';
+import { WEAPONS } from '../shared/weapons.js';
+import { DT, FIELDS, newState, step, weaponOf, eyeY, shotDirs, spreadOf, stepNade } from '../shared/sim.js';
+import { raycast, rayPlayer } from '../shared/physics.js';
+import { encodeInput, F } from '../shared/protocol.js';
+import { buttons, input, setView, view } from './input.js';
+import { settings } from './settings.js';
+import { buildWorld } from './world.js';
+import { Character, gun, TEAM_COLORS } from './models.js';
+import { Effects } from './effects.js';
+import { sfx, setEar } from './audio.js';
+
+const RAD = Math.PI / 180, lerp = (a, b, k) => a + (b - a) * k;
+const angle = (a, b, k) => a + (b - a - Math.PI * 2 * Math.round((b - a) / (Math.PI * 2))) * k;
+const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
+
+export class Game {
+  constructor(renderer, net, hud, me, rules) {
+    Object.assign(this, { renderer, net, hud, me, rules, map: MAPS[rules.map], state: null, info: new Map() });
+    this.ctx = { solids: this.map.solids, speed: rules.speed / 100 };
+    this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(this.map.sky[1], 50, 190);
+    this.world = buildWorld(this.map); this.scene.add(this.world.root);
+    this.fx = new Effects(this.scene);
+    this.cam = new THREE.PerspectiveCamera(75, 1, 0.05, 700); this.cam.rotation.order = 'YXZ';
+    // The gun is drawn in its own scene on top, so it never pokes into walls.
+    this.gunScene = new THREE.Scene(); this.gunCam = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
+    this.gunScene.add(new THREE.HemisphereLight(0xffffff, 0xb09a80, 2.2)); const l = new THREE.DirectionalLight(this.map.sunColor, 2.2); l.position.set(1, 2, 1); this.gunScene.add(l);
+    this.pivot = new THREE.Group(); this.rig = new THREE.Group(); this.pivot.add(this.rig); this.gunScene.add(this.pivot);
+    this.lag = [0, 0, 0]; this.lagV = [0, 0, 0];               // pitch, yaw, roll of the gun relative to the view
+    this.guns = WEAPONS.map(w => { const g = gun(w.id); g.visible = false; this.rig.add(g); return g; });
+    this.flash = new THREE.Mesh(new THREE.OctahedronGeometry(.055), new THREE.MeshBasicMaterial({ color: 0xffe9a8 })); this.flash.visible = false; this.rig.add(this.flash);
+    this.nadeGeo = new THREE.SphereGeometry(.11, 10, 8); this.nadeMat = new THREE.MeshLambertMaterial({ color: 0xf0b429 });
+
+    this.s = newState(); this.prev = { x: 0, y: 0, z: 0, h: 1.75 };
+    this.seq = 0; this.acc = 0; this.pending = []; this.hist = new Map(); this.outbox = [];
+    this.snaps = []; this.chars = new Map(); this.nades = new Map(); this.last = performance.now();
+    this.err = [0, 0, 0]; this.stepOff = 0; this.kick = 0; this.recPend = 0; this.recPendYaw = 0; this.sinceShot = 9; this.bobT = 0; this.lastYaw = 0; this.lastPitch = 0;
+    this.dip = 0; this.stride = 0; this.roll = 0; this.rush = 0; this.eye = [0, 5, 0]; this.fixes = 0; this.killer = null; this.diedAt = 0;
+    this.hooks = {
+      fire: s => this.onFire(s), jump: () => sfx.jump(), land: v => { if (v > 3) { sfx.land(); this.dip = Math.min(.16, v * .012); } }, slide: () => { this.stride = 0; sfx.slide(); },
+      mantle: () => { sfx.mantle(); this.dip = .12; }, reload: () => sfx.reload(), swap: () => sfx.swap(), dry: () => sfx.dry(), melee: () => { sfx.melee(); this.swing = 1; }, nade: () => { sfx.melee(); this.toss = 1; },
+    };
+    this.resize();
+  }
+  resize() {
+    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * settings.renderScale); this.renderer.setSize(w, h);
+    this.renderer.shadowMap.enabled = settings.shadows; this.world.sun.castShadow = settings.shadows; this.world.sun.shadow.needsUpdate = true;
+    for (const c of [this.cam, this.gunCam]) { c.aspect = w / h; c.updateProjectionMatrix(); }
+  }
+
+  // ---- From the server
+  spawn(m) { setView(m.yaw); this.killer = null; this.recPend = this.recPendYaw = 0; }
+  snap(s) {
+    this.snaps.push(s); while (this.snaps.length > 40) this.snaps.shift();
+    const mine = s.ents.find(e => e.id === this.me); this.hp = mine?.hp ?? 0; this.shield = !!(mine && mine.flags & F.SHIELD);
+    while (this.pending.length && this.pending[0].seq <= s.ack) this.pending.shift();
+    const was = this.hist.get(s.ack); for (const k of this.hist.keys()) { if (k < s.ack) this.hist.delete(k); else break; } // keep the acked one: it may be acked again
+    if (was && FIELDS.every(f => Math.abs(was[f] - s.self[f]) < (f[0] === 'v' ? .08 : .02))) return;
+    // Prediction missed (hit by a blast, respawned, round reset...). Take the server's word and replay what it hasn't seen.
+    const [ox, oy, oz] = [this.s.x, this.s.y, this.s.z], life = this.s.life;
+    Object.assign(this.s, s.self); this.hist.clear(); this.hist.set(s.ack, { ...s.self }); this.fixes++;
+    for (const c of this.pending) { this.keepPrev(); step(this.s, c, this.ctx); this.hist.set(c.seq, { ...this.s }); }
+    const d = [ox - this.s.x, oy - this.s.y, oz - this.s.z];
+    if (life !== this.s.life || Math.hypot(...d) > 2.5) { this.err = [0, 0, 0]; this.stepOff = 0; this.keepPrev(); } else this.err = this.err.map((e, i) => e + d[i]);
+  }
+  setState(m) {
+    const old = this.state?.phase; this.state = m; this.stateAt = performance.now(); this.info = new Map(m.players.map(p => [p.id, p]));
+    if (old !== m.phase && m.phase === 'live') sfx.beep(true);
+  }
+  events(list) {
+    for (const e of list) {
+      const other = e.by !== this.me, at = this.seen?.get(e.by);
+      if (e.e === 'shot' && other) {
+        const from = this.chars.get(e.by)?.muzzle ?? e.o; sfx.shot(e.w, e.o);
+        for (let i = 0; i < e.p.length; i += 3) this.fx.tracer(from, e.p.slice(i, i + 3), 0xffc9a0);
+        this.fx.burst(e.p.slice(0, 3), 3, 0xffe2a8, 3);
+        this.whizz(e);
+      } else if (e.e === 'reload' && other && at) sfx.reload([at.x, at.y + 1, at.z]);
+      else if (e.e === 'melee' && other && at) sfx.melee([at.x, at.y + 1, at.z]);
+      else if (e.e === 'nade') { const [x, y, z, vx, vy, vz, t] = e.g, mesh = new THREE.Mesh(this.nadeGeo, this.nadeMat); this.scene.add(mesh); this.nades.set(e.id, { x, y, z, vx, vy, vz, t, mesh, acc: 0 }); }
+      else if (e.e === 'boom') { const n = this.nades.get(e.id); if (n) { this.scene.remove(n.mesh); this.nades.delete(e.id); } this.fx.boom(e.p); sfx.boom(e.p); }
+      else if (e.e === 'kill') {
+        this.hud.feed(e, this.info); const v = this.seen?.get(e.id);
+        if (v) this.fx.burst([v.x, v.y + 1, v.z], 26, TEAM_COLORS[this.info.get(e.id)?.team ?? 0], 7);
+        if (e.id === this.me) { this.killer = e.by; this.diedAt = performance.now(); this.hud.died(e, this.info); }
+      }
+    }
+  }
+  whizz(e) { // a near miss makes a little snap past your ear
+    const [ax, ay, az] = e.o, d = [e.p[0] - ax, e.p[1] - ay, e.p[2] - az], l = Math.hypot(...d) || 1, k = ((this.eye[0] - ax) * d[0] + (this.eye[1] - ay) * d[1] + (this.eye[2] - az) * d[2]) / l;
+    if (k < 3 || k > l) return; const q = [ax + d[0] / l * k, ay + d[1] / l * k, az + d[2] / l * k]; if (Math.hypot(q[0] - this.eye[0], q[1] - this.eye[1], q[2] - this.eye[2]) < 1.3) sfx.bounce(q);
+  }
+  hit(m) { sfx.hit(m.head); if (m.dead) sfx.kill(); this.hud.hit(m); if (settings.dmgNumbers) this.hud.damage(m, this.info.get(m.id)); }
+  hurt(m) { sfx.hurt(); this.hud.hurt(m, m.from ? Math.atan2(-(m.from[0] - this.s.x), -(m.from[1] - this.s.z)) - input.yaw : null); }
+
+  onFire({ w, spread, seq, yaw, pitch, n }) {
+    sfx.shot(w.id); this.sinceShot = 0; this.kick = Math.min(1.6, this.kick + (w.auto ? .55 : 1)); this.flashT = .035;
+    this.flick(w, n); this.eject();
+    // The view climbs gently; most of the violence is in the gun itself.
+    const [up, side] = w.kick, ease = .8 - this.s.ads * .22 - (this.s.h < 1.4 ? .12 : 0);
+    // Climbs first, then settles into a slow left-right sway that can be learned.
+    this.recPend += up * RAD * ease * (w.auto ? (n < 4 ? 1.15 : n < 12 ? .9 : .55) : 1);
+    this.recPendYaw += side * RAD * ease * Math.sin(n * .55 + w.id) * (n > 3 || !w.auto ? 1 : .35);
+    const o = [this.s.x, eyeY(this.s), this.s.z], from = this.muzzleWorld();
+    for (const d of shotDirs(w, spread, yaw, pitch, seq)) {
+      const wall = raycast(this.map.solids, ...o, ...d, 150); let t = wall?.t ?? 150, body = false;
+      for (const [id, e] of this.seen ?? []) if (id !== this.me && e.flags & F.ALIVE) { const h = rayPlayer(...o, ...d, e.x, e.y, e.z, e.h, t); if (h) { t = h.t; body = id; } }
+      const p = o.map((v, i) => v + d[i] * t); this.fx.tracer(from, p, 0xfff0c0); if (body) this.fx.burst(p, 7, TEAM_COLORS[this.info.get(body)?.team ?? 1], 4, d.map(v => -v)); else if (wall) this.fx.impact(p, [wall.nx, wall.ny, wall.nz]);
+    }
+  }
+  flick(w, n) {
+    const k = (w.auto ? 1 : 1.9) * (1 - this.s.ads * .3), turn = Math.sin(n * 2.4 + w.id);
+    this.lagV[0] += .55 * k; this.lagV[1] += turn * .4 * k; this.lagV[2] += Math.cos(n * 1.7) * 1.1 * k;
+  }
+  eject() {
+    const v = new THREE.Vector3(.12, -.1, -.4).applyQuaternion(this.cam.quaternion), r = new THREE.Vector3(1, .5, .1).applyQuaternion(this.cam.quaternion);
+    this.fx.casing([this.eye[0] + v.x, this.eye[1] + v.y, this.eye[2] + v.z], [r.x * 2.6 + this.s.vx, r.y * 2.6 + 1.4, r.z * 2.6 + this.s.vz]);
+  }
+  muzzleWorld() { const v = new THREE.Vector3(.16 * (1 - this.s.ads), -.13 + .06 * this.s.ads, -.75).applyQuaternion(this.cam.quaternion); return [this.eye[0] + v.x, this.eye[1] + v.y, this.eye[2] + v.z]; }
+
+  // ---- Every frame
+  keepPrev() { const p = this.prev, s = this.s; p.x = s.x; p.y = s.y; p.z = s.z; p.h = s.h; }
+  simulate(dt) {
+    this.acc += Math.min(dt, .1);
+    const fired = this.outbox.length;
+    while (this.acc >= DT) {
+      this.acc -= DT;
+      if (!this.snaps.length) { buttons(); continue; }
+      const cmd = { seq: ++this.seq, btn: buttons(), ...view() }, y = this.s.y, wasGround = this.s.ground, m = this.s.mantle;
+      this.keepPrev(); step(this.s, cmd, this.ctx, this.hooks);
+      const dy = this.s.y - y; if (wasGround && this.s.ground && !m && Math.abs(dy) > .04) { this.stepOff = Math.max(-.6, Math.min(.6, this.stepOff - dy)); this.prev.y += dy; }
+      this.pending.push(cmd); if (this.pending.length > 240) this.pending.shift();
+      this.hist.set(cmd.seq, { ...this.s }); this.outbox.push(cmd);
+    }
+    // Usually two commands per packet, but a trigger pull goes out right away.
+    if (this.outbox.length >= 2 || (this.outbox.length > fired && this.sinceShot === 0)) { this.net.sendRaw(encodeInput(this.outbox.slice(-120), this.drawTime ?? this.net.viewTime())); this.outbox = []; }
+  }
+  interpolate() {
+    const t = Math.max(this.drawTime ?? 0, this.net.viewTime()), q = this.snaps; this.drawTime = t; if (!q.length) return;
+    let i = q.length - 1; while (i > 0 && q[i - 1].time > t) i--;
+    const b = q[i], a = q[i - 1] ?? b, k = b.time > a.time ? Math.max(0, Math.min(1, (t - a.time) / (b.time - a.time))) : 1;
+    const old = new Map(a.ents.map(e => [e.id, e])); this.seen = new Map();
+    for (const e of b.ents) { const p = old.get(e.id), jump = !p || Math.hypot(p.x - e.x, p.z - e.z) > 3 || !(p.flags & F.ALIVE); this.seen.set(e.id, jump ? e : { ...e, x: lerp(p.x, e.x, k), y: lerp(p.y, e.y, k), z: lerp(p.z, e.z, k), h: lerp(p.h, e.h, k), yaw: angle(p.yaw, e.yaw, k), pitch: lerp(p.pitch, e.pitch, k) }); }
+  }
+  frame(now) {
+    const dt = Math.min(.25, (now - this.last) / 1000); this.last = now; this.interpolate();
+    // Recoil: kick in fast, hold while firing, then ease back.
+    const r = damp(38, dt), a = this.recPend * r, b = this.recPendYaw * r; input.recoil += a; input.recoilYaw += b; this.recPend -= a; this.recPendYaw -= b;
+    this.sinceShot += dt; if (this.sinceShot > .13) { const k = 1 - damp(9, dt); input.recoil *= k; input.recoilYaw *= k; }
+    this.simulate(dt);
+    const s = this.s, w = weaponOf(s), alive = !!s.alive, k = Math.min(1, this.acc / DT), ease = damp(16, dt);
+    this.err = this.err.map(e => e * (1 - ease)); this.stepOff *= 1 - ease; this.dip *= 1 - damp(9, dt);
+    const v = view(), speed = Math.hypot(s.vx, s.vz); let zoom = 1;
+    if (alive) {
+      const h = lerp(this.prev.h, s.h, k);
+      this.eye = [lerp(this.prev.x, s.x, k) + this.err[0], lerp(this.prev.y, s.y, k) + h - .14 + this.err[1] + this.stepOff - this.dip, lerp(this.prev.z, s.z, k) + this.err[2]];
+      this.roll += ((s.slide ? .055 : 0) - this.roll) * damp(10, dt);
+      this.cam.position.set(...this.eye); this.cam.rotation.set(v.pitch, v.yaw, this.roll); if (settings.adsFov || w.scope) zoom = lerp(1, w.zoom, s.ads);
+      if (s.ground && !s.slide && speed > 2) { this.stride += speed * dt; this.bobT += dt * speed * 1.35; if (this.stride > 2.7) { this.stride = 0; if (s.h > 1.4) sfx.step(); } }
+    } else this.deathCam(dt);
+    // The slider is horizontal FOV at 16:9; three wants vertical.
+    const half = Math.tan(settings.fov * RAD / 2) * zoom, rush = alive && speed > 9 ? Math.min(4, (speed - 9) * 1.2) : 0; this.rush += (rush - this.rush) * damp(8, dt);
+    this.cam.fov = 2 * Math.atan(half * 9 / 16) / RAD + this.rush; this.cam.updateProjectionMatrix();
+    const mult = w.scope ? settings.scopeSens : settings.adsSens; input.zoomScale = alive ? lerp(1, mult * (settings.adsScale === 'fov' ? zoom : 1), s.ads) : 1;
+    setEar(...this.eye, this.cam.rotation.y);
+    this.drawPlayers(dt); this.hud.bars(this.seen, this.cam, this.rules.health, (x, y, z) => this.canSee(x, y, z)); this.drawNades(dt); this.fx.update(dt); this.drawGun(dt, alive, w, speed);
+    const R = this.renderer; R.autoClear = false; R.clear(); R.render(this.scene, this.cam);
+    const scoped = alive && w.scope && s.ads > .85; if (alive && !scoped) { R.clearDepth(); R.render(this.gunScene, this.gunCam); }
+    this.hud.frame({ s, w, hp: this.hp, max: this.rules.health, alive, scoped, shield: this.shield, state: this.state, left: this.state?.left == null ? null : Math.max(0, this.state.left - (now - this.stateAt)), me: this.info.get(this.me), rules: this.rules,
+      spreadPx: spreadOf(s, w) / (2 * Math.atan(half * 9 / 16)) * innerHeight, rtt: this.net.rtt, diedAt: this.diedAt, dt });
+  }
+  canSee(x, y, z) { const [a, b, c] = this.eye, d = Math.hypot(x - a, y - b, z - c) || 1; return !raycast(this.map.solids, a, b, c, (x - a) / d, (y - b) / d, (z - c) / d, d); }
+  deathCam(dt) {
+    const mine = this.info.get(this.me)?.team, mates = this.rules.mode === 'rounds' && performance.now() - this.diedAt > 2000 ? [...(this.seen ?? [])].filter(([id, e]) => id !== this.me && e.flags & F.ALIVE && this.info.get(id)?.team === mine) : [];
+    if (mates.length) { const [id, e] = mates[0]; this.watching = id; this.eye = [e.x, e.y + e.h - .14, e.z]; this.cam.position.set(...this.eye); this.cam.rotation.set(e.pitch, e.yaw, 0); return; }
+    this.watching = null; this.eye[1] = Math.min(this.eye[1] + dt * .6, this.s.y + 2.4); this.cam.position.set(...this.eye);
+    const k = this.killer != null && this.seen?.get(this.killer); if (k) { const dx = k.x - this.eye[0], dy = k.y + 1 - this.eye[1], dz = k.z - this.eye[2], q = damp(7, dt); this.cam.rotation.set(lerp(this.cam.rotation.x, Math.atan2(dy, Math.hypot(dx, dz)), q), angle(this.cam.rotation.y, Math.atan2(-dx, -dz), q), 0); }
+  }
+  drawPlayers(dt) {
+    const mine = this.info.get(this.me)?.team;
+    for (const [id, e] of this.seen ?? []) {
+      if (id === this.me) continue; const p = this.info.get(id); if (!p) continue; let c = this.chars.get(id);
+      if (!c) { c = new Character(p.name, p.team, p.team === mine); this.scene.add(c.root); this.chars.set(id, c); c.x = e.x; c.z = e.z; c.stride = 0; }
+      const alive = !!(e.flags & F.ALIVE); c.root.visible = alive && this.watching !== id; const moved = Math.hypot(e.x - c.x, e.z - c.z), v = moved < 1.5 && dt ? moved / dt : 0; c.x = e.x; c.z = e.z; c.v = lerp(c.v ?? 0, v, damp(15, dt)); if (!alive) continue;
+      const ground = !!(e.flags & F.GROUND), slide = !!(e.flags & F.SLIDE); if (slide && !c.wasSlide) sfx.slide([e.x, e.y, e.z]); c.wasSlide = slide;
+      if (ground && !slide && e.h > 1.4) { c.stride += moved; if (c.stride > 2.4) { c.stride = 0; if (c.v > 3) sfx.step([e.x, e.y, e.z]); } }
+      c.update(e, dt, c.v, { ground, slide, shield: !!(e.flags & F.SHIELD) }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .14 - Math.sin(e.yaw) * cp * .9, e.y + e.h - .4 + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .14 - Math.cos(e.yaw) * cp * .9];
+    }
+    for (const [id, c] of this.chars) if (this.seen && !this.seen.has(id)) { this.scene.remove(c.root); c.dispose(); this.chars.delete(id); }
+  }
+  drawNades(dt) { for (const n of this.nades.values()) { n.acc += dt; while (n.acc >= DT && n.t > 0) { n.acc -= DT; const vy = n.vy; stepNade(n, this.map.solids); if (vy < -1.5 && n.vy > 0) sfx.bounce([n.x, n.y, n.z]); } n.mesh.position.set(n.x, n.y, n.z); } }
+  drawGun(dt, alive, w, speed) {
+    const s = this.s, g = this.guns[w.id]; this.guns.forEach(x => { x.visible = x === g; }); if (!alive) return;
+    const a = s.ads * s.ads * (3 - 2 * s.ads), free = 1 - a * .92, dy = input.yaw - this.lastYaw, dp = input.pitch - this.lastPitch; this.lastYaw = input.yaw; this.lastPitch = input.pitch;
+    // The gun trails the view on a spring, even when aiming. Shots still go to the exact centre of the screen.
+    const L = this.lag, lv = this.lagV, clamp = (x, m) => Math.max(-m, Math.min(m, x)), pull = settings.sway * (1 - a * .45);
+    L[0] = clamp(L[0] - dp * pull, .12); L[1] = clamp(L[1] - dy * pull, .16); L[2] = clamp(L[2] + dy * pull * .7, .22);
+    const strafe = alive ? (s.vx * Math.cos(input.yaw) - s.vz * Math.sin(input.yaw)) * -.006 * settings.sway : 0;
+    for (let left = Math.min(dt, .1); left > 0; left -= .004) { const h = Math.min(left, .004); for (let i = 0; i < 3; i++) { lv[i] += ((i === 2 ? strafe - L[i] : -L[i]) * 230 - lv[i] * 21) * h; L[i] += lv[i] * h; } }
+    this.pivot.rotation.set(L[0], L[1], L[2]); this.kick *= 1 - damp(15, dt);
+    this.swing = Math.max(0, (this.swing ?? 0) - dt * 3.4); this.toss = Math.max(0, (this.toss ?? 0) - dt * 3.2);
+    const bob = settings.bob * free * (s.ground && !s.slide ? Math.min(1, speed / 8) : 0), re = s.reload > 0 ? Math.sin(Math.min(1, (1 - s.reload / w.reload) * 1.02) * Math.PI) : 0, low = (s.sw / w.draw) * .3 + (s.mantle ? .16 : 0) + Math.sin(this.toss * Math.PI) * .25, sw = Math.sin(this.swing * Math.PI);
+    if (this.wasReload && !s.reload && !s.sw) sfx.ready(); this.wasReload = s.reload > 0;
+    this.rig.position.set(lerp(.19, 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16, lerp(-.2, -g.userData.sight, a) - Math.abs(Math.cos(this.bobT)) * .014 * bob - low - re * .1 - this.dip * .25 * free, lerp(-.56, -.42, a) + this.kick * (.06 - a * .02) - sw * .2);
+    this.rig.rotation.set(this.kick * (.07 - a * .06) - re * .5 - low * 1.2, sw * .7, (s.slide ? .28 : 0) * free + re * .5);
+    this.flashT = Math.max(0, (this.flashT ?? 0) - dt); this.flash.visible = this.flashT > 0; this.flash.position.set(0, .03, g.userData.muzzle - .05); this.flash.rotation.z = this.bobT * 9 + s.shots;
+  }
+  dispose() { for (const c of this.chars.values()) c.dispose(); this.world.dispose(); this.fx.dispose(); this.nadeGeo.dispose(); this.nadeMat.dispose(); this.flash.geometry.dispose(); input.recoil = input.recoilYaw = 0; }
+}
