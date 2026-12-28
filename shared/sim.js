@@ -1,7 +1,7 @@
 // The player simulation. The server runs it as the truth; the client runs the same code to predict.
 // Anything here must depend only on (state, command, context) or prediction will drift.
 import { WEAPONS, MELEE, NADE } from './weapons.js';
-import { RADIUS, blocked, move, topAt, raycast } from './physics.js';
+import { RADIUS, blocked, move, topAt, raycast, nearby } from './physics.js';
 
 export const TICK = 120, DT = 1 / TICK;                       // simulation steps per second
 export const STAND = 1.75, CROUCH = 1.1, EYE = 0.14;
@@ -14,12 +14,12 @@ export const MOVE = {
   gravity: 19.5, jump: 6.75, coyote: 0.1, jumpBuffer: 0.12,   // jump needs a fresh press; one made just before landing still counts
   airSteer: 13, landKeep: 0.5, slideKeep: 0.85, maxSpeed: 12,                  // air control bends your path but never adds speed; landing sheds part of any extra, less when you land straight into a slide
   slideMin: 5.2, slideBoost: 2.6, slideTop: 9.9, slideDrag: 1.7, slideBite: 0.4, slideEnd: 3.7, slideCd: 1.3, slideSteer: 0.8,
-  mantleReach: 1.5, mantleSpeed: 7.4, mantleEase: 9, mantleOut: 0.92,  // quick off the wall, easing over the top without stopping
+  mantleReach: 1.5, windowReach: 4.35, lookUp: 0.3, mantleSpeed: 4.6, mantleEase: 3.6, mantleOut: 0.92,  // quick off the wall, easing over the top without stopping
 };
 
 // Order here is the wire order of the player's own state.
 export const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'h', 'ground', 'air', 'slide', 'slideCd', 'mantle', 'mx', 'mz', 'prev', 'hop',
-  'alive', 'frozen', 'life', 'slot', 'w0', 'w1', 'a0', 'a1', 'cd', 'reload', 'sw', 'ads', 'shots', 'cool', 'melee', 'nades', 'nadeCd', 'trigger', 'hold', 'cook', 'spare'];
+  'alive', 'frozen', 'life', 'slot', 'w0', 'w1', 'a0', 'a1', 'cd', 'reload', 'sw', 'ads', 'shots', 'cool', 'melee', 'nades', 'nadeCd', 'trigger', 'hold', 'cook', 'spare', 'kick'];
 
 export function newState() {
   const s = {};
@@ -76,7 +76,7 @@ export function step(s, cmd, ctx, on = null) {
   if (s.frozen) btn &= ~(B.FWD | B.BACK | B.LEFT | B.RIGHT | B.JUMP | B.CROUCH | B.FIRE | B.MELEE | B.NADE);
   const pressed = btn & ~s.prev;
   s.prev = btn;
-  movement(s, btn, pressed, cmd.yaw, ctx, on);
+  movement(s, btn, pressed, cmd.yaw, cmd.pitch, ctx, on);
   weapons(s, btn, pressed, cmd, on);
 }
 
@@ -87,7 +87,7 @@ function accelerate(s, wx, wz, speed, rate) {
   s.vx += wx * a; s.vz += wz * a;
 }
 
-function movement(s, btn, pressed, yaw, ctx, on) {
+function movement(s, btn, pressed, yaw, pitch, ctx, on) {
   const M = MOVE, solids = ctx.solids, w = weaponOf(s);
   const f = (btn & B.FWD ? 1 : 0) - (btn & B.BACK ? 1 : 0), r = (btn & B.RIGHT ? 1 : 0) - (btn & B.LEFT ? 1 : 0);
   const sin = Math.sin(yaw), cos = Math.cos(yaw), n = f && r ? Math.SQRT1_2 : 1;
@@ -95,12 +95,13 @@ function movement(s, btn, pressed, yaw, ctx, on) {
   s.slideCd = Math.max(0, s.slideCd - DT);
 
   if (s.mantle) {                                             // pull up, then hop over the edge
+    if (s.y > s.mantle) { s.h = Math.max(CROUCH, s.h - 6 * DT); s.y = Math.max(s.mantle, s.y - 3 * DT); } // jumped higher than the sill: tuck and settle onto it
     const left = s.mantle - s.y;                              // slows as it nears the top, so the climb flows into the run
-    s.vy = Math.min(M.mantleSpeed, 2.6 + left * M.mantleEase);
+    s.vy = Math.min(M.mantleSpeed, 2.4 + left * M.mantleEase); s.h = Math.max(CROUCH, Math.min(s.h - 6 * DT, CROUCH + left));
     s.vx = s.vz = 0;
-    s.y += s.vy * DT;
-    if (s.y >= s.mantle) {
-      s.y = s.mantle; s.mantle = 0; s.vy = 0;
+    if (left > 0) s.y += s.vy * DT;
+    if (s.y >= s.mantle && s.h < CROUCH + 0.4 || s.y === s.mantle) {
+      s.y = s.mantle; s.mantle = 0; s.vy = 0; s.h = CROUCH;
       const v = M.sprint * M.mantleOut * ctx.speed;
       s.vx = s.mx * v; s.vz = s.mz * v;
     }
@@ -118,7 +119,7 @@ function movement(s, btn, pressed, yaw, ctx, on) {
   let speed = Math.hypot(s.vx, s.vz);
 
   if (s.ground) {
-    s.air = 0;
+    s.air = s.kick = 0;
     if (wantLow && !s.slide && speed > M.slideMin) {
       s.slide = 1;
       if (!s.slideCd) {
@@ -188,20 +189,31 @@ function movement(s, btn, pressed, yaw, ctx, on) {
     s[ax ? 'vx' : 'vz'] -= up * g * M.gravity * 0.9 * DT;
   }
 
-  // Mantle: airborne, holding jump and forward into a ledge
-  if (!s.ground && btn & B.JUMP && f > 0 && s.vy < 4.5) {
-    const px = s.x - sin * (RADIUS + 0.3), pz = s.z - cos * (RADIUS + 0.3);
-    let top = 0, found = false;
-    for (const b of solids) {
-      if (b.clip || px < b.x0 || px > b.x1 || pz < b.z0 || pz > b.z1) continue;
-      const t = topAt(b, px, pz);
-      if (t > s.y + 0.4 && t <= s.y + M.mantleReach && b.y0 < s.y + s.h && (!found || t > top)) { top = t; found = true; }
-    }
-    if (found && !blocked(solids, px, top + 0.01, pz, CROUCH, 0.2) && !blocked(solids, s.x, top + 0.01, s.z, CROUCH)) {
-      s.mantle = top + 0.02; s.mx = -sin; s.mz = -cos; s.slide = 0; s.h = CROUCH;
-      on?.mantle?.();
+  // Mantle: airborne, holding jump and forward into a ledge or a window
+  if (!s.ground && btn & B.JUMP && f > 0 && s.vy < 6.2) {
+    const l = ledgeAt(solids, s, sin, cos, pitch);
+    if (l && (l.window || s.vy < 4.5) && !(s.kick && (l.top - s.y > M.mantleReach || l.top - s.y < 0.3))) { // one kick off the wall per jump, and no grabbing the sill you just left
+      s.kick = 1; s.mantle = l.top + 0.02; s.mx = -sin; s.mz = -cos; s.slide = 0; on?.mantle?.();
     }
   }
+}
+
+/** The edge someone at s, facing (-sin, -cos), can pull themselves up onto: { top, window }, or null. Windows can be reached from much further
+ *  below than anything else, with a kick off the wall. With one above another, looking up picks the upper one. */
+export function ledgeAt(solids, s, sin, cos, pitch = 0) {
+  const M = MOVE, up = pitch > M.lookUp; let best = null;
+  for (const d of [RADIUS + 0.3, RADIUS + 0.12]) {
+    const px = s.x - sin * d, pz = s.z - cos * d, here = nearby(solids, px, pz).filter(b => !b.clip && px >= b.x0 && px <= b.x1 && pz >= b.z0 && pz <= b.z1);
+    for (const b of here) {
+      const top = topAt(b, px, pz), rise = top - s.y; if (rise < -0.5 || rise > M.windowReach || best && (up ? top <= best.top : top >= best.top)) continue;
+      let gap = Infinity; for (const o of here) if (o.y0 > top + 0.02) gap = Math.min(gap, o.y0 - top);
+      const window = gap < 2; if (!window && (rise < 0.4 || rise > M.mantleReach || b.y0 >= s.y + s.h)) continue;
+      if (blocked(solids, px, top + 0.01, pz, CROUCH, 0.2) || blocked(solids, s.x, Math.min(s.y, top) + 0.02, s.z, Math.max(rise, 0) + CROUCH)) continue;   // room up there, and nothing in the way of getting there
+      best = { top, window };
+    }
+    if (best) break;
+  }
+  return best;
 }
 
 function weapons(s, btn, pressed, cmd, on) {

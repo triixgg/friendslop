@@ -264,3 +264,8 @@ test('an exploding grenade hurts by how far it is from the body', () => {
   const took = (who, d) => { for (const p of [a, b]) { p.hp = 250; p.shieldUntil = 0; Object.assign(p.s, { alive: 1, x: p === who ? d : 90, y: 0, z: 0, h: 1.75 }); } m.explode({ id: 1, owner: 1, x: 0, y: .1, z: 0 }); return 250 - who.hp; };
   assert.deepEqual([.5, 1, 2, 3, 5, 6, 6.2].map(d => took(b, d)), [200, 200, 150, 150, 75, 75, 0]); assert.equal(took(a, .5), 80, 'your own does less to you');
 });
+test('climbs in through windows: the ground floor, the floor above from the street, but no further', () => {
+  const sill = (lo, hi) => ({ x0: -2, x1: 2, y0: lo, y1: hi, z0: -2.3, z1: -2 }), house = [...flat, sill(0, 1), sill(2.35, 4.15), sill(5.55, 7.35), sill(8.75, 10)], at = (pitch, solids = house) => { const s = make(0, 0, 0); let top = 0, inside = false; for (let i = 0; i < 480; i++) { step(s, { seq: seq++, btn: B.FWD | (i > 12 ? B.JUMP : 0), yaw: 0, pitch }, ctx(solids)); top = Math.max(top, s.y); inside ||= s.z < -2.7; } return [Math.round(top * 10) / 10, inside]; };
+  const [low, a] = at(0); assert.ok(a && low < 2.4, `straight ahead ${low}`); const [high, b] = at(.6); assert.ok(b && high > 4.1 && high < 5.5, `looking up ${high}`);
+  assert.equal(at(.6, [...flat, sill(0, 3.4)])[1], false, 'a plain wall is no window');
+});

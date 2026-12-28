@@ -84,7 +84,7 @@ export const sfx = {
   step: (at, floor = 'stone', effort = 1) => play(at ? 'stepsFar' : 'stepsMine', (at ? 0.85 : 0.2) * effort, at, g => take(g, takes['rec-' + floor] ? 'rec-' + floor : 'step-' + floor, at, { drift: .07, gain: takes['rec-' + floor] ? 1.25 : 1 })),
   jump: at => play('moves', 0.12, at, g => hiss(g, 700, 0.8, 0.1, 0.7)),
   land: (at, hard = 1) => play('moves', 0.4 * hard, at, g => take(g, 'land', at, { drift: .06 })),
-  mantle: () => play('moves', 0.25, null, g => { hiss(g, 600, 1, 0.12, 0.7); hiss(g, 900, 1, 0.1, 0.5, 'bandpass', 0.12); }),
+  mantle: at => play('moves', at ? 0.5 : 0.25, at, g => { hiss(g, 600, 1, 0.12, 0.7); hiss(g, 900, 1, 0.1, 0.5, 'bandpass', 0.12); }),
   reload: (at, quick) => play('moves', at ? 0.5 : 0.32, at, g => { take(g, 'out', at); take(g, 'in', at, { delay: quick ? .24 : .62 }); }),
   ready: () => play('moves', 0.34, null, g => take(g, 'bolt')),
   dry: () => play('moves', 0.3, null, g => hiss(g, 3500, 5, 0.03, 1)),

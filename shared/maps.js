@@ -27,14 +27,15 @@ function builder(lone = false) {                                // lone: every p
   return b;
 }
 function wall(put, a0, a1, y0, y1, holes) {
-  let a = a0;
-  for (const [h0, h1, lo, hi] of [...holes].sort((p, q) => p[0] - q[0])) {
-    if (h0 > a) put(a, h0, y0, y1);
-    if (lo > y0) put(h0, h1, y0, lo);
-    if (hi < y1) put(h0, h1, hi, y1);
-    a = h1;
+  // Cut into strips at every hole's edge; holes in the same strip are open one above the other.
+  const cuts = [...new Set([a0, a1, ...holes.flatMap(h => [h[0], h[1]])])].filter(v => v >= a0 && v <= a1).sort((p, q) => p - q); let solid = a0;
+  for (let i = 1; i < cuts.length; i++) {
+    const p = cuts[i - 1], q = cuts[i], open = holes.filter(h => h[0] < q && h[1] > p).sort((u, v) => u[2] - v[2]); if (!open.length) continue;
+    if (p > solid) put(solid, p, y0, y1); solid = q; let y = y0;
+    for (const [, , lo, hi] of open) { if (lo > y) put(p, q, y, lo); y = Math.max(y, hi); }
+    if (y < y1) put(p, q, y, y1);
   }
-  if (a < a1) put(a, a1, y0, y1);
+  if (solid < a1) put(solid, a1, y0, y1);
 }
 // Team 0 spawns are listed, team 1 gets the rotated copies. yaw 0 looks down -z.
 const spawns = list => [list, list.map(([x, y, z, yaw]) => [-x, y, -z, yaw + Math.PI])];
@@ -61,7 +62,7 @@ function floodgate() {
   b.box(-2.2, 2.2, 0, 0.35, 4, 4.8, steel, 'metal');
   // Pump house
   b.wallX(9, 8, 20, 0, 6.4, brick, [[9.6, 11.6, 0, 2.5], [13, 15.5, 1, 2.3], [17, 18.6, 1, 2.3], [11.6, 13, 3.25, 5.6], [15.5, 18, 4.15, 5.5]]);
-  b.wallX(19, 8, 20, 0, 6.4, brick, [[11, 14, 4.3, 5.4]]);
+  b.wallX(19, 8, 20, 0, 6.4, brick, [[11, 14, 4.3, 5.7]]);
   b.wallZ(8, 9.15, 18.85, 0, 6.4, brick, [[13, 15, 0, 2.5], [10.5, 12, 4.15, 5.5]]);
   b.wallZ(20, 9.15, 18.85, 0, 6.4, brick, [[10.4, 12.4, 0, 2.5], [13.5, 15.5, 4.15, 5.5]]);
   b.box(8.15, 19.85, 3, 3.25, 9.15, 16.9, cream, 'wood');

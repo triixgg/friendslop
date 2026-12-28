@@ -32,7 +32,7 @@ Serve it over HTTPS when it isn't localhost. Browsers limit the invite-copy butt
 - Run and hold **crouch** to slide. Slides get a speed boost (short cooldown) and gain speed downhill.
 - **Jump out of a slide** to carry its speed through the air. Landing sheds part of it, and every jump needs its own press.
 - You can bend your path in the air, but you can't gain speed there.
-- Hold **jump and forward** into a ledge to mantle.
+- Hold **jump and forward** at a window or ledge to pull yourself up and climb in. Second-floor windows are in reach from the street; when one is above another, look up to take the upper one. You can't shoot until you are over the edge.
 
 ## Maps
 

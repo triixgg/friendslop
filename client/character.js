@@ -174,14 +174,15 @@ export class Character {
     this.hold.translateX(lerp(READY[0], GRIP[0], up)).translateZ(lerp(READY[2], GRIP[2], up) + (e.weapon === 3 ? .055 : e.weapon === 4 ? .075 : 0)); // the pump and the machine gun are a long reach
 
     if (flags.frag) { this.hold.position.set(this.lx * .35 + .3, neckY + .1, neckZ - .2); this.hold.rotation.set(e.pitch * .6 + .25, .1, -.2); } // up beside the head, ready to throw
+    if (flags.climb?.k) { this.hold.updateMatrix(); const k2 = flags.climb.k, to = V(.05, neckY - .22, neckZ + .2); this.grip ??= this.weapon === 'frag' ? FRAG_UP : this.gun && gripOf(this.gun, this.weapon); this.carried = this.grip && { L: moved(this.grip.L, this.hold.matrix), R: moved(this.grip.R, this.hold.matrix) }; this.hold.position.lerp(to, k2); this.hold.quaternion.slerp(SLUNG, k2); } // both hands are needed, so the gun swings onto the back
     if (job) { this.hold.position.set(.05, neckY - .22, neckZ + .2); this.hold.rotation.set(.5, Math.PI / 2, 0, 'YXZ'); this.hold.rotation.order = 'XYZ'; } // the gun hangs across the back
     const held = flags.frag ? 'frag' : e.weapon, skin = camoFrom(this.skins, e.weapon, this.team); if (held !== this.weapon || skin !== this.skin) { this.weapon = held; this.skin = skin; this.hold.clear(); const g = held === 'frag' ? frag(true) : gun(e.weapon, 'iron', true, skin); if (held === 'frag') g.scale.setScalar(1.45); // a little large, so it reads from across the street
       this.hold.add(g); this.gun = g; this.grip = null; }
-    if (this.mesh) { this.mesh.geometry = flags.far ? model.far : model.geometry; this.pose(e, { run, air, sl, low, dx, dz, reach: reachOut, bounce }); }
+    if (this.mesh) { this.mesh.geometry = flags.far ? model.far : model.geometry; this.pose(e, { run, air, sl, low, dx, dz, reach: reachOut, bounce, climb: flags.climb }); }
     this.bubble.visible = !!flags.shield; this.bubble.position.y = e.h / 2; this.bubble.scale.set(.6, e.h * .62, .6);
     if (this.tag) this.tag.position.y = e.h + .32;
   }
-  pose(e, { run, air, sl, low, dx, dz, reach: far, bounce }) {
+  pose(e, { run, air, sl, low, dx, dz, reach: far, bounce, climb }) {
     const { hips, bones } = this, twist = Math.sin(this.phase) * .1 * run;
     // Trunk: hips face where the feet are going, the chest is turned side-on behind the gun.
     const spine = D1.copy(HIP).sub(NECK).normalize(), blade = -.42 + twist + hips * .2; T2.copy(DOWN).lerp(spine, .55).normalize();
@@ -189,7 +190,8 @@ export class Character {
     const nod = e.pitch * .75; this.set('head', MID.set(this.lx * .4 + .018 * this.aim, e.h - .262 + bounce * .4, NECK.z - .03), A.set(-this.lx * .25 - .15 * this.aim, -Math.cos(nod), Math.sin(nod)), H1.set(.05, Math.sin(nod), -Math.cos(nod))); // cheek down on the stock
 
     // Arms: both hands go to the gun, elbows down and out.
-    this.grip ??= this.weapon === 'frag' ? FRAG_UP : gripOf(this.gun, this.weapon); this.hold.updateMatrix(); let at = this.hold.matrix, grip = this.grip; if (this.job) { this.root.updateMatrix(); at = WORK.copy(this.root.matrix).invert().multiply(this.job.at); grip = this.job.grip; } for (const [s, side] of SIDES) setArm(bones, s, T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix), at, grip[s], side < 0 && grip.L.under ? inLine(T2, at, grip.L) : POLE.set(side * lerp(side < 0 ? .8 : 1.1, side < 0 ? .5 : .75, this.aim), -1, .25));
+    this.grip ??= this.weapon === 'frag' ? FRAG_UP : gripOf(this.gun, this.weapon); this.hold.updateMatrix(); let at = this.hold.matrix, grip = this.grip; if (this.job) { this.root.updateMatrix(); at = WORK.copy(this.root.matrix).invert().multiply(this.job.at); grip = this.job.grip; } if (climb?.k && this.carried) { this.root.updateMatrix(); at = IDENTITY; const h = ROOT.copy(this.root.matrix).invert().multiply(climb.at), g = ledgeGrip(climb.up, clamp((h.elements[13] - e.h - .35) * 3, 0, 1)); grip = {}; for (const [s] of SIDES) { const from = T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix).toArray(), on = moved(g[s], h); on.palm = within(on.palm, from, model.upper + model.lower); grip[s] = between(this.carried[s], on, climb.k); } }
+    for (const [s, side] of SIDES) setArm(bones, s, T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix), at, grip[s], side < 0 && grip.L.under ? inLine(T2, at, grip.L) : POLE.set(side * lerp(side < 0 ? .8 : 1.1, side < 0 ? .5 : .75, this.aim), -1, .25));
 
     // Legs: put each foot somewhere, then solve the knee.
     const hs = Math.sin(hips), hc = Math.cos(hips), fx = -hs, fz = -hc; // where the hips point
@@ -200,6 +202,7 @@ export class Character {
       let x = wide * hc + dx * along * run + fx * stance * (1 - run), z = -wide * hs + dz * along * run + fz * stance * (1 - run), y = model.ankle + lift * lerp(.06, .34, run) * (1 - low * .5) * Math.min(1, run * 3) + Math.max(0, -swing) * .1 * run;
       x = lerp(x, wide * hc + dx * (front ? .3 : -.34), air); z = lerp(z, -wide * hs + dz * (front ? .3 : -.34), air); y = lerp(y, front ? .34 : .2, air);
       x = lerp(x, side * .13 + dx * (front ? .78 : .32), sl); z = lerp(z, dz * (front ? .78 : .32) - .05, sl); y = lerp(y, front ? .14 : model.ankle, sl);
+      if (climb?.k) { const k = climb.k, kick = Math.sin(climb.step + (side > 0 ? Math.PI : 0)), over = climb.up * climb.up; x = lerp(x, side * .13, k); z = lerp(z, lerp(-.27 + Math.max(0, -kick) * .12, front ? -.3 : .12, over), k); y = lerp(y, lerp(.28 + kick * .2, front ? .42 : .12, over), k); } // feet walk up the wall, then the left knee comes over the edge
       const from = T2.copy(model.hip[s]).applyMatrix4(bones.pelvis.matrix); reach(from, POINT.set(x, y, z), model.thigh, model.shin, POLE.set(fx + side * .16, sl * .9, fz), -1);
       this.set('thigh' + s, from, D1, H1); this.set('shin' + s, MID, D2, H2);
       const toe = lerp(-lift * .75 * run - Math.max(0, -swing) * .55 * run + Math.max(0, swing) * .22 * run, -.5, air) * (1 - sl) + sl * (front ? .75 : .1), turn = hips - side * .16, ct = Math.cos(toe), st = Math.sin(toe);
@@ -237,7 +240,17 @@ export function bombGrip(typing, tap, side = 0) {
   if (!typing) return CARRY; const m = (a, b) => a.map((v, i) => Array.isArray(v) ? m(v, b[i]) : lerp(v, b[i], typing)), R = {}; for (const k in TYPE) R[k] = m(CARRY.R[k], TYPE[k]);
   R.palm = [R.palm[0] + side * .03 * typing, R.palm[1] - tap * .035 * typing, R.palm[2] - tap * .012 * typing]; return { L: CARRY.L, R };
 }
-const LONG = V();
+/** Hands on a ledge, in the ledge's own space: y up, -z over the top of it. up: 0 hanging by the fingers, 1 pushing down on it with straight arms. wall: 1 while they are still on the wall below it. */
+export function ledgeGrip(up, wall = 0) {
+  const flat = (a, b) => a.map((v, i) => lerp(v, b[i], wall)), m = (a, b) => a.map((v, i) => lerp(v, b[i], up)), hand = side => ({ palm: m([side * .2, -.015, .035], [side * .2, .03, -.075]), along: m(flat([side * -.08, .8, -.6], [side * -.12, .98, -.12]), [side * -.3, -.05, -1]), face: m(flat([side * -.05, -.6, -.8], [0, -.12, -1]), [0, -1, .05]), fingers: fist(lerp(.5 - .38 * wall, .06, up), lerp(1.05 - .85 * wall, .12, up)), thumb: m([side * -.8, .5, -.35], [side * -.85, -.05, -.55]) });
+  return { L: hand(-1), R: hand(1) };
+}
+const LONG = V(), ROOT = new THREE.Matrix4(), PART = { L: {}, R: {} }, SLUNG = new THREE.Quaternion().setFromEuler(new THREE.Euler(.5, Math.PI / 2, 0, 'YXZ')), IDENTITY = new THREE.Matrix4();
+/** A grip in the space of the matrix h, given in the space h leads to. */
+const moved = (g, h) => { const d = k => V(...g[k]).transformDirection(h).toArray(); return { ...g, palm: V(...g.palm).applyMatrix4(h).toArray(), along: d('along'), face: d('face'), thumb: d('thumb'), under: g.under && d('under') }; };
+const between = (a, b, k) => { const m = (p, q) => p.map((v, i) => Array.isArray(v) ? m(v, q[i]) : lerp(v, q[i], k)); return { palm: m(a.palm, b.palm), along: m(a.along, b.along), face: m(a.face, b.face), thumb: m(a.thumb, b.thumb), fingers: m(a.fingers, b.fingers), under: k < .4 ? a.under : null }; };
+/** Keeps a hand where an arm from this shoulder can reach, pointing the right way even when the ledge is still far above. */
+const within = (palm, from, far) => { const d = V(palm[0] - from[0], palm[1] - from[1], palm[2] - from[2]), l = d.length(); return l <= far ? palm : d.multiplyScalar(far / l).add(V(...from)).toArray(); };
 const put = (bones, k, at, along, front) => frame(bones[k].matrix, at, along, front);
 /** Which way the elbow has to point for the forearm to run straight on into the hand. */
 function inLine(from, h, g) { HAND.set(...g.along).transformDirection(h); return POLE.set(...g.palm).applyMatrix4(h).addScaledVector(HAND, -.045 - model.lower).addScaledVector(POINT.set(...g.palm).applyMatrix4(h).add(from), -.5).addScaledVector(UP, -.06); }
@@ -278,6 +291,15 @@ export class Arms {
   bomb(h, grip) {
     if (!model) return; if (!this.mesh) this.dress();
     for (const [s, side] of SIDES) { const from = T2.set(side * .22, -.3, .1), far = POINT.set(...grip[s].palm).applyMatrix4(h).distanceTo(from); setArm(this.bones, s, from, h, grip[s], POLE.set(side * .8, -.5, .3), clamp((far * 1.03 - model.upper) / model.lower, 1.1, 3)); }   // the sleeve ends just past the elbow, so the forearm is long enough to keep the elbow off screen
+  }
+  /** Both hands on a ledge whose place in view is the matrix h. up: how far through the pull, k: how far the hands have come up from below. */
+  climb(h, up, k, step) {
+    if (!model) return; if (!this.mesh) this.dress(); const high = clamp((POINT.setFromMatrixPosition(h).length() - .58) * 4, 0, 1), g = ledgeGrip(up, high);
+    for (const [s, side] of SIDES) {
+      const from = [side * .24, -.34 - .1 * up, .1], on = moved(g[s], h), p = within(on.palm, [side * .2, -.1, 0], .78), short = Math.min(1, Math.hypot(...p.map((v, i) => v - on.palm[i])) * 2);
+      p[2] = Math.min(p[2], -.36); p[1] = Math.min(Math.max(p[1], p[2] * .5), p[2] * -.42) + short * Math.sin(step + side * Math.PI / 2) * .045; // kept where you can see them work, wherever the edge is, and hand over hand until they reach it
+      on.palm = [lerp(side * .3, p[0], k), lerp(-.62, p[1], k), lerp(-.3, p[2], k)]; const far = Math.hypot(...on.palm.map((v, i) => v - from[i])); setArm(this.bones, s, T2.set(...from), IDENTITY, on, POLE.set(side * .9, -.5, .3), clamp((far * 1.03 - model.upper) / model.lower, 1, 3));
+    }
   }
   dispose() { this.skeleton?.dispose(); this.geometry?.dispose(); this.material?.dispose(); }
 }
