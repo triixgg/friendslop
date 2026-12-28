@@ -67,7 +67,7 @@ Team Alpha and Team Bravo. The host can set each team's color in the lobby; suit
 - Hip fire is accurate for everything but the shotgun and the sniper, even while moving or jumping. The sniper only shoots straight when you are scoped in **and** standing still; a red ring in the scope shows how far it can stray. Aiming adds zoom and removes the last bit of spread.
 - There is no visual recoil: the gun stays put when it fires, and shots always go to the centre of the screen.
 - Every gun except the sniper can use iron sights, a holo or a red dot. Pick them under your loadout, even mid-match.
-- The Shrike carries two 30-round magazines clamped together. Changing to the second takes 0.65 s; once both are used, a full reload takes 2.3 s. The small number beside your ammo is what is left in the other one.
+- The Shrike carries two 30-round magazines clamped together. Changing to the second takes 0.4 s; once both are used, a full reload takes 1.2 s. The small number beside your ammo is what is left in the other one.
 - The view climbs gently as you fire and settles into a sway you can learn. Pull down to hold it.
 - You keep 88% of your speed while aiming, so strafe, hop and duck through fights.
 
