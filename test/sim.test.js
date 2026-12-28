@@ -204,3 +204,16 @@ test('hip fire is accurate while sprinting, jumping and spraying, except the sni
     assert.ok(worst > 0 && worst <= 0.006, `${w.name} ${worst}`);
   }
 });
+
+test('defenders learn where the bomb is only by seeing it from within ten metres', () => {
+  const { m, c, foe, put, wait, plant } = siege(); plant(); const at = m.bomb.p, info = () => m.bombFor(foe.team, foe.id), face = (x, z) => { put(foe, x, z, 5); foe.yaw = Math.atan2(-(at[0] - x), -(at[2] - z)); foe.pitch = -.15; wait(.1); };
+  assert.equal(m.bomb.st, 'planted'); assert.equal(m.bombFor(c.team, c.id).spot, true, 'attackers always know'); assert.equal(info().spot, false);
+  const clear = d => { for (let a = 0; a < 6.28; a += .1) { const x = at[0] + Math.cos(a) * d, z = at[2] + Math.sin(a) * d, dx = at[0] - x, dy = at[1] + .16 - 6.6, dz = at[2] - z, l = Math.hypot(dx, dy, dz); if (!blocked(m.map.solids, x, 5.01, z, 1.75) && !raycast(m.map.solids, x, 6.6, z, dx / l, dy / l, dz / l, l - .1)) return [x, z]; } };
+  assert.ok(clear(13) && clear(7)); face(...clear(13)); assert.equal(info().spot, false, 'too far');
+  put(foe, ...clear(7), 5); foe.yaw = Math.atan2(at[0] - foe.s.x, at[2] - foe.s.z); wait(.1); assert.equal(info().spot, false, 'looking away');
+  face(...clear(7)); assert.equal(info().spot, true); face(...clear(13)); assert.equal(info().spot, true, 'and they remember');
+});
+test('running turns bend your path instead of stopping you, and landing into a slide keeps the pace', () => {
+  const s = make(); run(s, B.FWD | B.SPRINT, 1); const v = speed(s); let low = 9; for (let i = 0; i < 60; i++) { step(s, { seq: seq++, btn: B.FWD | B.SPRINT, yaw: Math.PI / 2 * Math.min(1, i / 30), pitch: 0 }, ctx()); low = Math.min(low, speed(s)); } assert.ok(low > v * .85, `slowest ${low} of ${v}`); assert.ok(s.vx < -v * .9, 'and you end up going the new way');
+  const land = btn => { const q = make(); run(q, B.FWD | B.SPRINT, 1); run(q, B.FWD | B.CROUCH, .05); run(q, B.JUMP, DT); while (!q.ground) step(q, { seq: seq++, btn, yaw: 0, pitch: 0 }, ctx()); return speed(q); }; assert.ok(land(B.FWD | B.CROUCH) > land(B.FWD | B.SPRINT) + .3);
+});

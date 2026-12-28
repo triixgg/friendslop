@@ -37,7 +37,7 @@ export class Minimap {
   frame(v, dt) {
     const el = this.canvas; if (el.parentElement.hidden === settings.mapShow) el.parentElement.hidden = !settings.mapShow; if (!settings.mapShow) return;
     const D = Math.round(SIZE * Math.min(2, devicePixelRatio || 1)); if (el.width !== D) el.width = el.height = D;
-    const g = this.g, { c, K, X, Z } = this.pic, long = Math.max(X, Z), follow = settings.mapCenter, turn = follow && settings.mapTurn ? v.yaw : 0;
+    const g = this.g, { c, K, X, Z } = this.pic, long = Math.max(X, Z), follow = settings.mapCenter && settings.mapZoom > 1, turn = follow && settings.mapTurn ? v.yaw : 0;
     // Zoom 1 shows the whole level. With you in the middle that needs twice the reach, so nothing drops off when you stand at an edge.
     const t = (settings.mapZoom - 1) / 9, wide = long * (follow ? 2 : 1) * 1.03, reach = wide * (NEAR / wide) ** t, s = D / (reach * 2);
     if (follow || !this.at) this.at = [v.x, v.z];

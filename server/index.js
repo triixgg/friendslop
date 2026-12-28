@@ -47,12 +47,12 @@ wss.on('connection', (ws, req) => {
     // A snapshot is worthless once a newer one exists, so skip them for a connection that is backed up.
     snap(b) { if (ws.readyState === 1 && ws.bufferedAmount < 16384) ws.send(b); },
   };
-  let budget = 400, alive = true;
+  let budget = 400, missed = 0;
   const beat = setInterval(() => { budget = 400; }, 1000);
-  const pinger = setInterval(() => { if (!alive) return ws.terminate(); alive = false; ws.ping(); }, 5000);
-  ws.on('pong', () => { alive = true; });
+  const pinger = setInterval(() => { if (++missed > 5) return ws.terminate(); ws.ping(); }, 5000);   // patient, because a slow computer cannot answer while it loads a big map
+  ws.on('pong', () => { missed = 0; });
   ws.on('message', (data, binary) => {
-    alive = true;
+    missed = 0;
     if (--budget < 0) return ws.close(1008, 'Too many messages');
     if (binary) {
       const v = new DataView(data.buffer, data.byteOffset, data.byteLength);

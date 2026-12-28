@@ -11,6 +11,13 @@ function noise() {
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = Math.floor(x / cell), j = Math.floor(y / cell), u = s(x / cell - i), v = s(y / cell - j), a = g[j * m + i], b = g[j * m + (i + 1) % m], c = g[(j + 1) % m * m + i], d = g[(j + 1) % m * m + (i + 1) % m]; out[y * N + x] += (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * amp; } }
   let lo = 9, hi = -9; for (const v of out) { lo = Math.min(lo, v); hi = Math.max(hi, v); } return clouds = out.map(v => (v - lo) / (hi - lo));
 }
+let grimy = null;
+/** The same clouds as a small picture shaders can read: three different cuts of it in red, green and blue. */
+export function grime() {
+  if (grimy) return grimy; const n = noise(), M = 256, d = new Uint8Array(M * M * 4), q = (x, y) => n[(y % N) * N + x % N];
+  for (let y = 0; y < M; y++) for (let x = 0; x < M; x++) { const i = (y * M + x) * 4; d[i] = q(x * 2, y * 2) * 255; d[i + 1] = q(y * 2 + 190, x * 2 + 70) * 255; d[i + 2] = q(x * 4 + 33, y * 4 + 101) * 255; d[i + 3] = 255; }
+  grimy = new THREE.DataTexture(d, M, M); grimy.wrapS = grimy.wrapT = THREE.RepeatWrapping; grimy.magFilter = THREE.LinearFilter; grimy.minFilter = THREE.LinearMipmapLinearFilter; grimy.generateMipmaps = true; grimy.anisotropy = 1; grimy.needsUpdate = true; return grimy;
+}
 const canvas = v => { const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d', { willReadFrequently: true }); g.fillStyle = v; g.fillRect(0, 0, N, N); return g; };
 const grey = v => `rgb(${v | 0},${v | 0},${v | 0})`;
 /** Draw a shape on both tiles, wrapping round the edges. */

@@ -10,7 +10,11 @@ npm install
 npm start
 ```
 
-Open http://localhost:3000, create a lobby and send the invite link. Turn on **Fill with bots** to play alone.
+Open http://localhost:3000 and you are standing in your own lobby.
+
+- **Lobby** shows the code to share, a button for a new code, and a place to type a friend's code.
+- **Team settings** has the team colors. The host can drag players between teams; dropping someone on another player swaps the two.
+- **Match settings** has the map, mode, time of day and rules. Turn on **Fill with bots** to play alone.
 Use Chrome or Edge for raw mouse input. Slide with `C`, or go fullscreen before using `Ctrl` (outside fullscreen, `Ctrl+W` closes the tab).
 
 ## Playing with friends online
@@ -41,6 +45,12 @@ The host picks **day or night** in the match settings. Night has moonlight, lit 
 ## Search and destroy
 
 One attacker starts with the bomb and has two minutes to plant it on A or B (hold `F` inside the painted area). Once it's planted, the defenders have 40 seconds to defuse it. If time runs out before a plant, the defenders win the round. Kills still refill your health, but there are no respawns until the next round. Bots can plant and defuse.
+
+Attackers see the planted bomb on the minimap. A defender sees it there only after having it in view from within 10 metres, and never gets a marker over the bomb itself.
+
+## Minimap
+
+Top left, drawn from the real map when a match starts. Under Settings > HUD: zoom 1 (the whole map) to 10 (just around you), keep yourself in the middle or move across the map, and turn with your view.
 
 ## Teams
 
@@ -95,3 +105,5 @@ npm test
 ```
 
 `npm run build:solo` writes `dist/`, a static bots-only version that runs the match inside the page. It's for quick testing; playing with friends needs the server.
+
+Lettering is Barlow Condensed by The Barlow Project Authors (SIL Open Font License 1.1).

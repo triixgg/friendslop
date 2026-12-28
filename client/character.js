@@ -239,10 +239,10 @@ export function bombGrip(typing, tap, side = 0) {
 const LONG = V();
 const put = (bones, k, at, along, front) => frame(bones[k].matrix, at, along, front);
 /** Poses one arm so its hand holds the gun whose matrix is h. */
-export function setArm(bones, s, from, h, g, pole, long = 1, sleeve = 1) {
+export function setArm(bones, s, from, h, g, pole, long = 1) {
   HAND.set(...g.along).transformDirection(h); PALM.set(...g.face).transformDirection(h); PALM.addScaledVector(HAND, -PALM.dot(HAND)).normalize();
-  POINT.set(...g.palm).applyMatrix4(h).addScaledVector(HAND, -.045); reach(from, POINT, model.upper * sleeve, model.lower * long, pole, 1);
-  put(bones, 'upper' + s, from, D1, H1).scale(LONG.set(1, sleeve, 1)); put(bones, 'lower' + s, MID, D2, H2.normalize()).scale(LONG.set(1, long, 1));
+  POINT.set(...g.palm).applyMatrix4(h).addScaledVector(HAND, -.045); reach(from, POINT, model.upper, model.lower * long, pole, 1);
+  put(bones, 'upper' + s, from, D1, H1); put(bones, 'lower' + s, MID, D2, H2.normalize()).scale(LONG.set(1, long, 1));
   // Turn from the elbow's roll to the hand's, a third at a time.
   X.copy(PALM).addScaledVector(D2, -PALM.dot(D2)).normalize(); let turn = Math.atan2(Y.crossVectors(H2.addScaledVector(D2, -H2.dot(D2)).normalize(), X).dot(D2), H2.dot(X)) - model.roll[s]; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); for (let i = 1; i <= TWISTS; i++) put(bones, 'twist' + i + s, MID, D2, T1.copy(H2).applyAxisAngle(D2, turn * i / TWISTS)).scale(LONG);
   put(bones, 'wrist' + s, END, T1.copy(D2).add(HAND).normalize(), PALM); const hand = put(bones, 'hand' + s, END, HAND, PALM), bend = (out, front, a) => { const c = Math.cos(a), q = Math.sin(a); out.copy(HAND).multiplyScalar(c).addScaledVector(PALM, q); front.copy(PALM).multiplyScalar(c).addScaledVector(HAND, -q); };
@@ -274,7 +274,7 @@ export class Arms {
   /** Both hands on the bomb, whose place in view is the matrix h. */
   bomb(h, grip) {
     if (!model) return; if (!this.mesh) this.dress();
-    for (const [s, side] of SIDES) setArm(this.bones, s, T2.set(side * .2, -.27, .06), h, grip[s], POLE.set(side * .8, -.5, .3), 1.1, 1.9);
+    for (const [s, side] of SIDES) { const from = T2.set(side * .22, -.3, .1), far = POINT.set(...grip[s].palm).applyMatrix4(h).distanceTo(from); setArm(this.bones, s, from, h, grip[s], POLE.set(side * .8, -.5, .3), clamp((far * 1.03 - model.upper) / model.lower, 1.1, 3)); }   // the sleeve ends just past the elbow, so the forearm is long enough to keep the elbow off screen
   }
   dispose() { this.skeleton?.dispose(); this.geometry?.dispose(); this.material?.dispose(); }
 }
