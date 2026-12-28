@@ -6,6 +6,7 @@ import { input, lock, unlock, startFree, edgeTurn, goFullscreen } from './input.
 import { onSettings, save, settings } from './settings.js';
 import { closeSettings, drawLoadout, openSettings } from './menus.js';
 import { LobbyUI } from './lobby.js';
+import { pairMap } from '../shared/rules.js';
 import { Stage } from './stage.js';
 import { sfx, wake } from './audio.js';
 import { loadRunner, setTeamColors } from './character.js';
@@ -20,11 +21,13 @@ try {
   renderer.shadowMap.type = THREE.PCFShadowMap; stage = new Stage(renderer); stage.resize();
 } catch { say('This browser could not start WebGL. Turn on hardware acceleration in its settings and reload.', true); }
 if (net.solo) document.body.classList.add('solo');
-const ui = new LobbyUI({ send: o => net.send(o), stage: stage ?? { above: () => [0, 0] }, solo: !!net.solo, loadout: () => sendLoadout(), leave: () => leave(),
+const ui = new LobbyUI({ send: o => { if (o.t === 'rule') keepRule(o.key, o.value); net.send(o); }, stage: stage ?? { above: () => [0, 0] }, solo: !!net.solo, loadout: () => sendLoadout(), leave: () => leave(),
   join: code => { visiting = code; net.send({ t: 'join', code, name: settings.name }); },
   copy: async () => { const url = `${location.origin}/#${lobby.code}`; try { await navigator.clipboard.writeText(url); say('Invite link copied.'); } catch { say('Copy this link: ' + url, true); } } });
 const models = Promise.all([loadGunModels(), loadRunner()]).then(() => { if (lobby) line(); });
 
+/** Remembers the match settings and team colors you pick, for the next time you host. */
+function keepRule(key, value) { const r = pairMap({ ...lobby.rules, [key]: value }, key); settings.rules = { ...settings.rules, [key]: value, ...(key === 'map' || key === 'mode' ? { map: r.map, mode: r.mode } : {}) }; save(); }
 function say(text, stay) { const t = $('toast'); t.textContent = text; t.hidden = false; clearTimeout(say.t); if (!stay) say.t = setTimeout(() => { t.hidden = true; }, 4500); }
 function show(s) { screen = s; $('lobby').hidden = s !== 'lobby'; $('hud').hidden = s !== 'game'; $('pause').hidden = true; if (s !== 'game') { hud.reset(); if (input.active) unlock(); stage?.resize(); ui.draw(); } }
 function pause(on) { $('pause').hidden = !on; if (on) { $('pause-host').hidden = lobby?.host !== me; drawLoadout($('pause-loadout'), sendLoadout); } }
@@ -38,10 +41,10 @@ async function line() { await models; if (!lobby || !stage) return; setTeamColor
 /** You are always in a lobby: your own, until you join someone else's. */
 async function connect(code) {
   visiting = code ?? null; clearTimeout(retry);
-  try { await net.connect(); net.send(code ? { t: 'join', code, name: settings.name } : { t: 'create', name: settings.name }); }
+  try { await net.connect(); net.send(code ? { t: 'join', code, name: settings.name } : { t: 'create', name: settings.name, rules: settings.rules }); }
   catch { say('Could not reach the game server. Trying again…', true); retry = setTimeout(() => connect(code), 3000); }
 }
-$('name').value = settings.name; $('name').onchange = () => { settings.name = $('name').value.trim(); save(); net.send({ t: 'name', name: settings.name }); };
+$('name').value = settings.name; $('name').oninput = () => { settings.name = $('name').value.trim(); save(); }; $('name').onchange = () => { settings.name = $('name').value.trim(); save(); net.send({ t: 'name', name: settings.name }); };
 $('name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('start').onclick = () => { wake(); net.send({ t: 'start' }); };
 function leave() { endGame(); net.send({ t: 'leave' }); lobby = null; history.replaceState(null, '', location.pathname); show('lobby'); connect(); }
@@ -63,7 +66,7 @@ input.onAction = (id, down) => { if (id === 'scores') { hud.show = down; hud.sho
 
 Object.assign(net.on, {
   joined: m => {
-    me = m.id; $('toast').hidden = true; if (net.solo) net.send({ t: 'rule', key: 'fillBots', value: true }); if (visiting) { history.replaceState(null, '', '#' + m.code); ui.typed = ''; ui.asking = false; } else if (location.hash) history.replaceState(null, '', location.pathname);
+    me = m.id; $('toast').hidden = true; if (net.solo && settings.rules.fillBots === undefined) net.send({ t: 'rule', key: 'fillBots', value: true }); if (visiting) { history.replaceState(null, '', '#' + m.code); ui.typed = ''; ui.asking = false; } else if (location.hash) history.replaceState(null, '', location.pathname);
     visiting = null; sendLoadout(); if (!game) show('lobby');
   },
   lobby: m => { lobby = m; if (location.hash.length > 1) history.replaceState(null, '', '#' + m.code); ui.update(m, me); if (!game) line(); },

@@ -15,7 +15,7 @@ export const ACTIONS = [
 ].map(([id, label, bit, def]) => ({ id, label, bit, def }));
 
 export const DEFAULTS = {
-  name: '',
+  name: '', rules: {}, // rules: what you last picked as host, used for your next lobby
   sensX: 1.5, sensY: 1.5, linkSens: true, adsSens: 1, scopeSens: 1, adsScale: 'fov', invertY: false, rawInput: true, dpi: 800,
   adsMode: 'hold', crouchMode: 'hold', sprintMode: 'auto',
   fov: 103, adsFov: true, renderScale: 1, autoScale: true, shadows: true, detail: 'high', antialias: true, bob: 0.6, showFps: true, dmgNumbers: true, mapShow: true, mapZoom: 5, mapCenter: true, mapTurn: false,
@@ -41,7 +41,7 @@ export function save() {
   for (const fn of listeners) fn(settings);
 }
 export function resetBinds() { settings.binds = defBinds(); save(); }
-export function resetAll() { const keep = settings.name; Object.assign(settings, DEFAULTS, { name: keep, sights: { ...DEFAULTS.sights } }); resetBinds(); }
+export function resetAll() { const { name, rules } = settings; Object.assign(settings, DEFAULTS, { name, rules, sights: { ...DEFAULTS.sights } }); resetBinds(); }
 
 /** Bind an input to an action slot, taking it off whatever used it before. Returns that action's label. */
 export function bind(id, slot, code) {

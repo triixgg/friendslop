@@ -9,7 +9,7 @@ export function handle(conn, m) {
   const { lobby, member } = conn;
   switch (m.t) {
     case 'ping': conn.send({ t: 'pong', c: m.c }); if (lobby?.match && Number.isFinite(m.rtt)) { const p = lobby.match.players.get(member.id); if (p) p.ping = Math.min(999, Math.max(0, Math.round(m.rtt))); } break;
-    case 'create': if (!lobby) new Lobby().join(conn, cleanName(m.name)); break;
+    case 'create': if (!lobby) new Lobby(m.rules).join(conn, cleanName(m.name)); break;
     case 'join': {
       // Only leave the lobby you are in once the other one is sure to take you.
       const l = lobbies.get(String(m.code ?? '').toUpperCase().trim()), err = !l ? 'No lobby with that code. It may have closed.' : l === lobby ? 'You are already in that lobby.' : l.full ? 'That lobby is full.' : null;

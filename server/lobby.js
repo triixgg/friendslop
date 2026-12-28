@@ -8,10 +8,13 @@ const BOT_NAMES = ['Biscuit', 'Tugboat', 'Marmot', 'Pickle', 'Gasket', 'Turnip',
 export const lobbies = new Map();
 
 export class Lobby {
-  constructor() {
+  /** wanted: rules the host used last time. Anything unknown or out of range is left at its default. */
+  constructor(wanted) {
     this.recode();
     this.members = new Map();                                 // id -> { id, name, team, loadout, conn }
     this.rules = defaultRules();
+    for (const key in this.rules) { const v = cleanRule(key, wanted?.[key]); if (v !== undefined) this.rules[key] = v; }
+    pairMap(this.rules, 'mode');
     this.host = null;
     this.match = null;
   }

@@ -24,3 +24,10 @@ test('a new code replaces the old one without losing anybody', () => {
   const [a, b] = group('Ann', 'Bo'), old = a.lobby.code; b.say({ t: 'newcode' }); assert.equal(a.lobby.code, old, 'host only'); a.say({ t: 'newcode' }); assert.notEqual(a.lobby.code, old); assert.ok(!lobbies.has(old)); assert.equal(lobbies.get(a.lobby.code), b.lobby); assert.equal(b.got.at(-1)?.code ?? b.lobby.code, a.lobby.code);
 });
 test('names can be changed in the lobby, and are cleaned', () => { const [a, b] = group('Ann', 'Bo'); b.say({ t: 'name', name: '<b>Zed</b>' }); assert.equal(b.member.name, 'bZedb'); assert.ok(a.lobby.members.size === 2); });
+
+test('a new lobby starts with the rules its host used last time, and ignores nonsense', () => {
+  const open = rules => { const c = { lobby: null, member: null, send() {}, snap() {} }; handle(c, { t: 'create', name: 'Ann', rules }); return c.lobby.rules; };
+  const r = open({ map: 'switchyard', mode: 'snd', size: 4, time: 'night', health: 9999, color0: '#112233', fillBots: true, speed: 'fast', bogus: 1 });
+  assert.deepEqual([r.map, r.mode, r.size, r.time, r.health, r.color0, r.fillBots, r.speed, r.bogus], ['switchyard', 'snd', 4, 'night', 400, '#112233', true, 100, undefined]);
+  assert.equal(open({ map: 'switchyard', mode: 'tdm' }).map, 'floodgate', 'a map and mode that do not go together'); for (const bad of [null, 5, 'x', [], undefined]) assert.equal(open(bad).size, 2);
+});
