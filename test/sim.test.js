@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { MAPS } from '../shared/maps.js';
 import { B, DT, FIELDS, newState, spawnState, step, shotDirs, lookDir, MOVE, spreadOf } from '../shared/sim.js';
 import { blocked, raycast, rayPlayer, topAt } from '../shared/physics.js';
-import { WEAPONS, falloff } from '../shared/weapons.js';
+import { NADE, WEAPONS, falloff } from '../shared/weapons.js';
 import { decodeInput, decodeSnap, encodeBody, encodeInput, encodeSnap } from '../shared/protocol.js';
 import { navGraph, findPath } from '../server/bots.js';
 import { Match } from '../server/match.js';
@@ -222,4 +222,16 @@ test('the tracks on Switchyard: no view from one spawn to the other, and still a
   const m = MAPS.switchyard, g = navGraph(m), lane = g.nodes.filter(n => Math.abs(n.z) <= 12 && n.y < 4), west = lane.filter(n => n.x < -62), east = lane.filter(n => n.x > 54); let open = 0;
   for (const a of west) for (const b of east) { const d = [b.x - a.x, b.y - a.y, b.z - a.z], l = Math.hypot(...d); if (!raycast(m.solids, a.x, a.y + 1.6, a.z, d[0] / l, d[1] / l, d[2] / l, l)) open++; }
   assert.equal(open, 0); assert.ok(findPath(g.near(-74, 0, 0), g.near(74, 0, 0)).length);
+});
+
+test('grenades: take out, cook while fire is held, throw on release with the fuse that is left', () => {
+  const ctx = { solids: MAPS.kiln.solids, speed: 1 }, fresh = () => { const s = newState(); spawnState(s, [...MAPS.kiln.spawns[0][0].slice(0, 3)], 0, 5); return s; };
+  const run = (s, plan) => { const out = []; let seq = 0; for (const [btn, sec] of plan) for (let i = 0; i < Math.round(sec * 120); i++) step(s, { seq: ++seq, btn, yaw: 0, pitch: 0 }, ctx, { nade: (c, left) => out.push(left), fire: () => out.push('shot'), melee: () => out.push('melee') }); return out; };
+  let s = fresh(); assert.deepEqual(run(s, [[B.NADE, .1], [0, .5]]), [], 'the key alone throws nothing'); assert.equal(s.hold, 1); assert.equal(s.nades, 1);
+  let out = run(s, [[B.FIRE, 1], [0, .1]]); assert.equal(out.length, 1); assert.ok(Math.abs(out[0] - (NADE.fuse - 1)) < .03, 'one second cooked'); assert.deepEqual([s.hold, s.cook, s.nades], [0, 0, 0]);
+  s = fresh(); out = run(s, [[B.NADE, .1], [0, .3], [B.FIRE, .02], [0, .1]]); assert.ok(out[0] > NADE.fuse - .05, 'a click throws it with nearly the whole fuse');
+  s = fresh(); out = run(s, [[B.NADE, .1], [0, .3], [B.FIRE, NADE.fuse + .02]]); assert.equal(out[0], 0, 'held too long, it goes off in the hand');
+  s = fresh(); assert.deepEqual(run(s, [[B.NADE, .1], [0, .3], [B.NADE, .1], [0, .5]]), []); assert.deepEqual([s.hold, s.nades, s.slot], [0, 1, 0], 'the same key puts it away');
+  s = fresh(); run(s, [[B.NADE, .1], [0, .3], [B.SWAP, .1]]); assert.deepEqual([s.hold, s.slot], [0, 0]); s = fresh(); run(s, [[B.NADE, .1], [0, .3], [B.SLOT2, .1]]); assert.deepEqual([s.hold, s.slot], [0, 1]);
+  s = fresh(); run(s, [[B.NADE, .1], [0, .3], [B.FIRE, .5], [B.FIRE | B.SLOT2, .1]]); assert.ok(s.cook > .5, 'no putting it back once the pin is out'); s.frozen = 1; assert.deepEqual(run(s, [[B.FIRE, .1], [0, .1]]), [], 'a new round takes it back');
 });

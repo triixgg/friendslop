@@ -1,6 +1,7 @@
 // The players you see: one skinned model per team, posed every frame from how they are moving. No canned animations.
 import * as THREE from 'three';
 import { gun, label } from './models.js';
+import { frag } from './arsenal.js';
 import { loadFile } from './gunmodels.js';
 
 const BAKED = [0x2fb8a6, 0xf0923e];                             // the two suit colours the model file comes with
@@ -170,7 +171,7 @@ export class Character {
     this.hold.translateX(lerp(READY[0], GRIP[0], up)).translateZ(lerp(READY[2], GRIP[2], up) + (e.weapon === 3 ? .055 : e.weapon === 4 ? .075 : 0)); // the pump and the machine gun are a long reach
 
     if (job) { this.hold.position.set(.05, neckY - .22, neckZ + .2); this.hold.rotation.set(.5, Math.PI / 2, 0, 'YXZ'); this.hold.rotation.order = 'XYZ'; } // the gun hangs across the back
-    if (e.weapon !== this.weapon) { this.weapon = e.weapon; this.hold.clear(); const g = gun(e.weapon, 'iron', true); this.hold.add(g); this.gun = g; this.grip = null; }
+    const held = flags.frag ? 'frag' : e.weapon; if (held !== this.weapon) { this.weapon = held; this.hold.clear(); const g = held === 'frag' ? frag(true) : gun(e.weapon, 'iron', true); this.hold.add(g); this.gun = g; this.grip = null; }
     if (this.mesh) { this.mesh.geometry = flags.far ? model.far : model.geometry; this.pose(e, { run, air, sl, low, dx, dz, reach: reachOut, bounce }); }
     this.bubble.visible = !!flags.shield; this.bubble.position.y = e.h / 2; this.bubble.scale.set(.6, e.h * .62, .6);
     if (this.tag) this.tag.position.y = e.h + .32;
@@ -183,7 +184,7 @@ export class Character {
     const nod = e.pitch * .75; this.set('head', MID.set(this.lx * .4 + .018 * this.aim, e.h - .262 + bounce * .4, NECK.z - .03), A.set(-this.lx * .25 - .15 * this.aim, -Math.cos(nod), Math.sin(nod)), H1.set(.05, Math.sin(nod), -Math.cos(nod))); // cheek down on the stock
 
     // Arms: both hands go to the gun, elbows down and out.
-    this.grip ??= gripOf(this.gun, e.weapon); this.hold.updateMatrix(); let at = this.hold.matrix, grip = this.grip; if (this.job) { this.root.updateMatrix(); at = WORK.copy(this.root.matrix).invert().multiply(this.job.at); grip = this.job.grip; } for (const [s, side] of SIDES) setArm(bones, s, T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix), at, grip[s], POLE.set(side * lerp(side < 0 ? .8 : 1.1, side < 0 ? .5 : .75, this.aim), -1, .25));
+    this.grip ??= gripOf(this.gun, this.weapon); this.hold.updateMatrix(); let at = this.hold.matrix, grip = this.grip; if (this.job) { this.root.updateMatrix(); at = WORK.copy(this.root.matrix).invert().multiply(this.job.at); grip = this.job.grip; } for (const [s, side] of SIDES) setArm(bones, s, T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix), at, grip[s], POLE.set(side * lerp(side < 0 ? .8 : 1.1, side < 0 ? .5 : .75, this.aim), -1, .25));
 
     // Legs: put each foot somewhere, then solve the knee.
     const hs = Math.sin(hips), hc = Math.cos(hips), fx = -hs, fz = -hc; // where the hips point
@@ -216,9 +217,12 @@ function close(hold, inside) {
   const hits = (at, a, len) => { d.copy(one).multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)); for (let t = .2; t <= 1; t += .1) if (inside(at.x + d.x * len * t, at.y + d.y * len * t)) return true; return false; };
   return { ...hold, fingers: model.fingers.L.map(f => { const at = f.at.clone().applyMatrix4(hand); let a = -.1; return f.len.map((len, k) => { const stop = a + [1.7, 1.75, 1.2][k]; while (a > -.3 && hits(at, a, len)) a -= .04; while (a < stop && !hits(at, a + .04, len)) a += .04; const out = a; at.addScaledVector(one, Math.cos(a) * len).addScaledVector(UP, Math.sin(a) * len); return out; }); }) };
 }
+/** Round the grenade with the right hand, the left at its pin. */
+const FRAG_GRIP = { get R() { return { palm: [.041, -.006, .012], along: [-.12, .1, -.98], face: [-.98, -.02, -.12], fingers: fist(1.12, 1.2), thumb: [-.62, .35, -.7] }; }, get L() { return { palm: [-.062, .012, .05], along: [.42, .42, -.8], face: [.8, -.1, .4], fingers: fist(.8, 1.2, [.35, .6, .4]), thumb: [.62, .35, -.7] }; } };
 const fist = (a, b, index) => [0, 1, 2, 3].map(n => n || !index ? [a, a + b * .7, a + b * 1.15] : index), BESIDE = [-.12, .04, .22]; // the trigger finger lies along the gun, by the trigger
 /** Works out the free hand's hold by feel: the palm goes flush under the handguard, then every joint bends until it touches the gun. */
 export function gripOf(g, id) {
+  if (id === 'frag') return FRAG_GRIP;
   // Pistols: the firing hand sits high under the slide, and the free hand closes round the front of it with both thumbs forward.
   if (id > 4) return { R: { fingers: fist(1.2, 1.5, BESIDE), palm: [.021, -.018, .024], along: [-.3, .06, -.95], face: [-.95, -.04, -.3], thumb: [-.62, .02, -.78] }, L: { fingers: fist(1.4, 1.5), palm: [-.031, -.04, -.012], along: [.2, .3, -.93], face: [1, -.04, .2], thumb: [.16, .24, -.96] } };
   if (grips.has(id)) return grips.get(id);

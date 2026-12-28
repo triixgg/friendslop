@@ -89,6 +89,8 @@ export const sfx = {
   dry: () => play('moves', 0.3, null, g => hiss(g, 3500, 5, 0.03, 1)),
   swap: () => play('moves', 0.2, null, g => hiss(g, 1900, 2, 0.08, 0.8)),
   melee: at => play('moves', 0.4, at, g => hiss(g, 1300, 0.7, 0.16, 0.7)),
+  pin: () => play('blasts', .5, null, g => { hiss(g, 5200, 3, .03, .8); tone(g, 2600, 1900, .09, .3, 'triangle', .02); }),
+  cook: k => play('blasts', .35, null, g => tone(g, 900 + k * 900, 850 + k * 900, .035, .6, 'triangle')),
   bounce: at => play('blasts', 0.3, at, g => tone(g, 900, 500, 0.06, 0.6, 'triangle')),
   boom: at => play('blasts', 1.5, at, g => take(g, 'boom', at)),
   tick: at => play('alerts', 0.5, at, g => tone(g, 1480, 1470, 0.06, 0.7, 'square')),

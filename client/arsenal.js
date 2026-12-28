@@ -149,3 +149,15 @@ export function buildOptic(kind) {
   const c = once(kind, () => { const k = new Kit(); OPTICS[kind](k); return { mesh: k.mesh(), pane: glass(kind), mark: mark(kind) }; }), g = new THREE.Group();
   const m = c.mark.clone(); m.material = m.material.clone(); g.add(c.mesh.clone(), c.pane.clone(), m); g.userData.mark = m; return g;
 }
+
+/** The frag grenade, upright around the origin. pin: it still has its pin and ring. */
+export function frag(lite = false, pin = true) {
+  const c = once('frag' + lite + pin, () => {
+    const k = new Kit(lite), prof = [[0, -.041], [.012, -.041], [.0225, -.036], [.0295, -.024], [.0325, -.006], [.0315, .01], [.0265, .023], [.0165, .031], [.0135, .034], [0, .034]].map(p => new THREE.Vector2(...p)), n = lite ? 12 : 28;
+    k.add(new THREE.LatheGeometry(prof, n), OLIVE); for (const y of [-.022, -.004, .012]) k.add(new THREE.TorusGeometry(y === -.004 ? .0318 : .0296, .0014, 6, n).rotateX(Math.PI / 2).translate(0, y, 0), BLACK);
+    k.add(new THREE.CylinderGeometry(.0245, .0275, .005, n).translate(0, .0235, 0), BRASS); k.add(new THREE.CylinderGeometry(.0115, .0125, .02, lite ? 8 : 16).translate(0, .044, 0), STEEL);
+    k.plate([[-.012, .052], [-.012, .057], [.016, .057], [.036, .034], [.039, -.012], [.036, -.012], [.032, .032], [.013, .052]], .011, SILVER, { bevel: .0008 }); // the lever, down the front
+    if (pin) { k.add(new THREE.TorusGeometry(.0115, .0014, 6, 18).rotateY(Math.PI / 2).translate(-.0165, .036, .004), SILVER); k.pin(.0016, .034, 0, .047, SILVER); }
+    return k.mesh(lite);
+  }), g = new THREE.Group(); g.add(c.clone()); return g;
+}

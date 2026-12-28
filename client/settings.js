@@ -8,7 +8,7 @@ export const ACTIONS = [
   ['forward', 'Move forward', B.FWD, ['KeyW']], ['back', 'Move back', B.BACK, ['KeyS']], ['left', 'Move left', B.LEFT, ['KeyA']], ['right', 'Move right', B.RIGHT, ['KeyD']],
   ['jump', 'Jump / mantle', B.JUMP, ['Space', 'WheelDown']], ['crouch', 'Crouch / slide', B.CROUCH, ['KeyC', 'ControlLeft']], ['sprint', 'Sprint', B.SPRINT, ['ShiftLeft']],
   ['fire', 'Fire', B.FIRE, ['Mouse0']], ['ads', 'Aim down sights', B.ADS, ['Mouse2']], ['reload', 'Reload', B.RELOAD, ['KeyR']],
-  ['melee', 'Melee', B.MELEE, ['KeyV', 'Mouse3']], ['nade', 'Frag grenade', B.NADE, ['KeyG', 'Mouse4']],
+  ['melee', 'Melee', B.MELEE, ['KeyV', 'Mouse3']], ['nade', 'Take out grenade', B.NADE, ['KeyG', 'Mouse4']],
   ['slot1', 'Primary weapon', B.SLOT1, ['Digit1']], ['slot2', 'Secondary weapon', B.SLOT2, ['Digit2']], ['swap', 'Swap weapon', B.SWAP, ['KeyQ']],
   ['use', 'Plant / defuse bomb', B.USE, ['KeyF']],
   ['scores', 'Scoreboard', 0, ['Tab']], ['loadout', 'Change loadout', 0, ['KeyB']],

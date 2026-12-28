@@ -29,7 +29,7 @@ export class Hud {
   }
   kit(s) {
     const box = $('kit'), key = [s.w0, s.w1, JSON.stringify(settings.binds)].join(); if (box.key !== key) { box.key = key; const k = (...ids) => ids.map(a => settings.binds[a]?.find(Boolean)).find(Boolean); box.replaceChildren(...[[ICON.melee, k('melee')], [ICON[s.w0], k('primary', 'slot1', 'weapon1')], [ICON[s.w1], k('secondary', 'slot2', 'weapon2')], [ICON.frag, k('nade', 'grenade', 'frag')]].map(([d, c]) => { const i = el('div'); i.append(icon(d), el('small', '', c ? keyName(c) : '')); return i; })); }
-    [...box.children].forEach((e, i) => { e.className = i === s.slot + 1 ? 'on' : i === 3 && !s.nades ? 'out' : ''; });
+    [...box.children].forEach((e, i) => { e.className = i === (s.hold ? 3 : s.slot + 1) ? 'on' : i === 3 && !s.nades ? 'out' : ''; });
   }
   reset() { this.tracked.clear(); for (const id of ['feed', 'nums', 'hurts']) $(id).replaceChildren(); $('death').hidden = true; $('board').hidden = true; }
   frame(v) {
@@ -38,7 +38,7 @@ export class Hud {
     $('net').hidden = !settings.showFps; set($('net'), `${this.fps} fps · ${Math.round(v.rtt)} ms`);
     $('vitals').hidden = $('ammo').hidden = !v.alive; if (!$('rose').children.length) for (let d = -360; d <= 720; d += 15) { const m = el('span', d % 45 ? '' : 'big', d % 45 ? String((d + 360) % 360) : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][((d + 360) % 360) / 45]); m.style.left = d * 3.2 + 'px'; $('rose').append(m); } $('rose').style.transform = `translateX(${-(((-v.yaw * 180 / Math.PI) % 360 + 360) % 360) * 3.2}px)`; $('scope').hidden = !v.scoped; $('sway').style.setProperty('--r', (v.scoped && v.spreadPx > 4 ? v.spreadPx : 0) + 'px'); $('sway').hidden = v.spreadPx <= 4;
     set($('hp'), String(v.hp)); set($('hpmax'), '/ ' + v.max); segments($('hpbar'), v.hp, v.max); set($('self'), v.me?.name ?? ''); $('vitals').classList.toggle('low', v.hp < v.max * .35);
-    const ammo = s.slot ? s.a1 : s.a0; set($('mag'), String(ammo)); set($('cap'), '/ ' + w.mag); set($('gun'), s.reload ? 'Reloading' : w.name); $('ammo').classList.toggle('low', ammo <= w.mag * .25); this.kit(s);
+    const ammo = s.hold ? s.nades : s.slot ? s.a1 : s.a0; set($('mag'), String(ammo)); set($('cap'), s.hold ? '' : '/ ' + w.mag); set($('gun'), s.hold ? 'Frag' : s.reload ? 'Reloading' : w.name); $('ammo').classList.toggle('low', !s.hold && ammo <= w.mag * .25); this.kit(s);
     const c = $('cross'); c.hidden = !v.alive || v.busy; $('dot').className = settings.sights[w.id] ?? 'iron'; $('dot').style.opacity = v.alive && !w.scope && s.ads > .6 ? (s.ads - .6) / .4 : 0; c.style.opacity = w.scope ? (v.scoped ? 0 : .5) : 1 - s.ads; c.style.setProperty('--g', settings.crossGap + (settings.crossSpread ? Math.min(90, v.spreadPx) : 0) + 'px');
     if (!state) return;
     const t = v.me?.team ?? 0; set($('s0'), String(state.score[t])); set($('s1'), String(state.score[1 - t])); $('mine').dataset.team = t; $('theirs').dataset.team = 1 - t; const goal = v.rules.mode === 'tdm' ? v.rules.killGoal : v.rules.roundGoal; for (const i of [0, 1]) { set($('g' + i), '/' + goal); $('p' + i).style.transform = `scaleX(${Math.min(1, state.score[i ? 1 - t : t] / goal)})`; } if (!this.mateT || performance.now() - this.mateT > 120) { this.mateT = performance.now(); this.mates(v, t); } set($('time'), v.left != null ? clock(v.left) : '');
@@ -70,6 +70,17 @@ export class Hud {
     if (!t) { const e = el('div', 'foe'), n = el('span', '', who?.name ?? ''), num = el('b'), bar = el('div'), chip = el('i', 'chip'), fill = el('i'); bar.append(chip, fill); e.append(n, num, bar); $('nums').append(e); this.tracked.set(m.id, t = { e, num, chip, fill, total: 0 }); }
     t.total += m.dmg; t.at = performance.now(); t.dead = m.dead; t.p = m.p; t.num.textContent = t.total; t.num.className = m.head ? 'head' : '';
     t.num.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 110);
+  }
+  /** Closing rings. mine: how much fuse the grenade in your hand has left, 0..1, or null. list: [[id, { x, y, z, mine }, left]] */
+  fuses(mine, cooking, list, cam) {
+    const box = $('fuse'), ring = (e, k, big, small) => { e.style.setProperty('--d', small + (big - small) * k + 'px'); e.classList.toggle('hot', k < .34); };
+    box.hidden = mine == null; if (mine != null) { ring(box, mine, 170, 26); box.classList.toggle('live', cooking); const name = keyName(settings.binds.fire.find(Boolean)); set($('fuse-tip'), cooking ? 'Let go to throw' : `Hold ${name[0].toLowerCase() + name.slice(1)} to cook, let go to throw`); }
+    const all = this.rings ??= new Map(), here = new Set(list.map(([id]) => id)); for (const [id, e] of all) if (!here.has(id)) { e.remove(); all.delete(id); }
+    for (const [id, n, k] of list) {
+      let e = all.get(id); if (!e?.isConnected) { e = el('div', 'fuse live' + (n.mine ? '' : ' foe')); $('nums').append(e); all.set(id, e); }
+      const v = cam.position.clone().set(n.x, n.y, n.z).project(cam); e.style.visibility = v.z > 1 ? 'hidden' : ''; if (v.z > 1) continue;
+      ring(e, k, 84, 14); e.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px, ${(-v.y * .5 + .5) * innerHeight}px)`;
+    }
   }
   /** Name, health and distance under each enemy, wherever they are. list: [[id, entity]] */
   eyes(list, info, cam) {

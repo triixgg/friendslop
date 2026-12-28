@@ -19,7 +19,7 @@ export const MOVE = {
 
 // Order here is the wire order of the player's own state.
 export const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'h', 'ground', 'air', 'slide', 'slideCd', 'mantle', 'mx', 'mz', 'prev', 'hop',
-  'alive', 'frozen', 'life', 'slot', 'w0', 'w1', 'a0', 'a1', 'cd', 'reload', 'sw', 'ads', 'shots', 'cool', 'melee', 'nades', 'nadeCd', 'trigger'];
+  'alive', 'frozen', 'life', 'slot', 'w0', 'w1', 'a0', 'a1', 'cd', 'reload', 'sw', 'ads', 'shots', 'cool', 'melee', 'nades', 'nadeCd', 'trigger', 'hold', 'cook'];
 
 export function newState() {
   const s = {};
@@ -65,7 +65,7 @@ export function spreadOf(s, w) {
 /**
  * Advance one player by one tick.
  * cmd: { seq, btn, yaw, pitch }   ctx: { solids, speed }
- * on:  optional callbacks { fire, melee, nade, jump, land, slide, mantle, reload, swap, dry }
+ * on:  optional callbacks { fire, melee, frag, pin, nade, jump, land, slide, mantle, reload, swap, dry }
  */
 export function step(s, cmd, ctx, on = null) {
   if (!s.alive) { s.prev = cmd.btn; return; }
@@ -209,16 +209,35 @@ function weapons(s, btn, pressed, cmd, on) {
   s.cool += DT;
   if (s.cool > 0.22) s.shots = 0;
 
+  // Grenade. hold: it is in your hand. cook: seconds since the pin came out. Let go of fire to throw it with the fuse that is left.
+  if (s.frozen) s.hold = s.cook = 0;
+  if (s.cook) {
+    s.cook += DT;
+    if (btn & B.FIRE && s.cook < NADE.fuse) return;
+    const left = Math.max(0, NADE.fuse - s.cook);
+    s.nades--; s.hold = s.cook = s.trigger = 0; s.nadeCd = NADE.cd; s.sw = NADE.draw;
+    on?.nade?.(cmd, left); return;
+  }
+  const away = s.hold && pressed & (B.NADE | B.SLOT1 | B.SLOT2 | B.SWAP | B.MELEE);
+
   let slot = s.slot;
   if (pressed & B.SLOT1) slot = 0;
   if (pressed & B.SLOT2) slot = 1;
-  if (pressed & B.SWAP) slot = 1 - slot;
-  if (slot !== s.slot) {
+  if (pressed & B.SWAP && !away) slot = 1 - slot;           // with a grenade out, swap goes back to the gun you had
+  if (away) s.hold = s.trigger = 0;
+  if (slot !== s.slot || away) {
     s.slot = slot; s.reload = 0; s.shots = 0; s.ads = 0; s.cd = 0;
     s.sw = weaponOf(s).draw;
     on?.swap?.();
   }
   const w = weaponOf(s), ammo = s.slot ? 'a1' : 'a0';
+  if (s.hold) {
+    s.ads = Math.max(0, s.ads - DT / (w.adsTime * 0.8));
+    if (pressed & B.FIRE) s.trigger = 1;
+    if (!(btn & B.FIRE)) s.trigger = 0;                       // a fresh click, so spraying into the grenade key doesn't pull the pin
+    if (s.trigger && !s.sw && !s.mantle) { s.cook = DT; on?.pin?.(); }
+    return;
+  }
 
   const busy = s.sw > 0 || s.melee > MELEE.cd - 0.35 || s.nadeCd > NADE.cd - 0.3 || s.mantle;
   const aim = btn & B.ADS && !busy && !s.reload;
@@ -229,7 +248,7 @@ function weapons(s, btn, pressed, cmd, on) {
     if (s.reload <= 0) { s.reload = 0; s[ammo] = w.mag; }
   }
   if (pressed & B.MELEE && !s.melee && !s.mantle) { s.melee = MELEE.cd; s.reload = 0; on?.melee?.(cmd); return; }
-  if (pressed & B.NADE && s.nades > 0 && !s.nadeCd && !s.mantle) { s.nades--; s.nadeCd = NADE.cd; s.reload = 0; on?.nade?.(cmd); return; }
+  if (pressed & B.NADE && !away && s.nades > 0 && !s.nadeCd && !s.mantle) { s.hold = 1; s.reload = s.trigger = s.shots = 0; s.sw = NADE.draw; on?.frag?.(); return; }
   if (busy) return;
 
   const wantsReload = pressed & B.RELOAD && s[ammo] < w.mag;
@@ -251,9 +270,9 @@ function weapons(s, btn, pressed, cmd, on) {
 }
 
 // ---- Grenades: simple bouncing points, stepped the same way everywhere.
-export function throwNade(s, yaw, pitch) {
+export function throwNade(s, yaw, pitch, left = NADE.fuse) {
   const [dx, dy, dz] = lookDir(yaw, Math.min(1.5, pitch + 0.12)), v = NADE.speed;
-  return { x: s.x, y: eyeY(s), z: s.z, vx: dx * v + s.vx * 0.5, vy: dy * v + Math.max(0, s.vy) * 0.3, vz: dz * v + s.vz * 0.5, t: NADE.fuse };
+  return { x: s.x, y: eyeY(s), z: s.z, vx: dx * v + s.vx * 0.5, vy: dy * v + Math.max(0, s.vy) * 0.3, vz: dz * v + s.vz * 0.5, t: left };
 }
 export function stepNade(g, solids) {
   g.t -= DT;
