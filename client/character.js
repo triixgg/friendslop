@@ -40,6 +40,27 @@ function addTwists(geos, names, rest, len) {
   }
 }
 
+/** The model's own wrists are little more than half as thick as its forearms. This fills them out, so the arm tapers gently into the hand,
+    and spreads the bend of the wrist over a joint of its own, turned halfway, so the skin doesn't fold in on itself there. */
+const WRIST = [[-.125, 0, 0], [-.09, .03, .029], [-.05, .0295, .028], [0, .0285, .0275], [.014, .029, .029], [.034, 0, 0]]; // metres past the wrist, then the least half-width across and through
+function fillWrists(geos, names, rest, len, s) {
+  const index = Object.fromEntries(names.map((k, i) => [k, i])), p = V(), seen = new Set(), back = rest['lower' + s].clone().invert(), arm = new RegExp('^(lower|twist|hand).*' + s + '$');
+  for (const g of geos) {
+    const P = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight; if (seen.has(P)) continue; seen.add(P);
+    const mine = []; for (let v = 0; v < P.count; v++) { let share = 0; for (let q = 0; q < 4; q++) if (arm.test(names[I.getComponent(v, q)])) share += W.getComponent(v, q); if (share < .5) continue; p.fromBufferAttribute(P, v).applyMatrix4(back); const t = -p.y - len; if (t > -.15 && t < .06) mine.push([v, t, p.x, p.y, p.z, share]); }
+    // Measure the arm every 6 mm: its middle, and how far it reaches each way
+    const rings = []; for (let t = -.15; t <= .06; t += .006) { let near = mine.filter(m => Math.abs(m[1] - t) < .007); if (near.length < 7) near = mine.filter(m => Math.abs(m[1] - t) < .013); if (near.length < 7) continue; const e = k => { const l = near.map(m => m[k]), a = Math.min(...l), b = Math.max(...l); return [(a + b) / 2, (b - a) / 2]; }; rings.push([t, ...e(2), ...e(4)]); }
+    const read = (list, t) => { let i = 0; while (i < list.length - 2 && list[i + 1][0] < t) i++; const a = list[i], b = list[i + 1], f = clamp((t - a[0]) / (b[0] - a[0]), 0, 1); return a.map((x, k) => lerp(x, b[k], f)); };
+    for (const [v, t, x, y, z, share] of mine) {
+      const [, cx, hx, cz, hz] = read(rings, t), [, wx, wz] = read(WRIST, t); p.set(cx + (x - cx) * Math.max(1, wx / hx), y, cz + (z - cz) * Math.max(1, wz / hz)).applyMatrix4(rest['lower' + s]); P.setXYZ(v, p.x, p.y, p.z);
+      const k = clamp((t + .04) / .065, 0, 1) * 2, m = new Map(), put = (b, w) => w && m.set(b, (m.get(b) ?? 0) + w); if (k <= 0 || k >= 2) continue;
+      for (let q = 0; q < 4; q++) if (!arm.test(names[I.getComponent(v, q)])) put(I.getComponent(v, q), W.getComponent(v, q));
+      put(index['twist' + TWISTS + s], share * Math.max(0, 1 - k)); put(index['wrist' + s], share * (1 - Math.abs(1 - k))); put(index['hand' + s], share * Math.max(0, k - 1));
+      const top = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = top.reduce((n, a) => n + a[1], 0); for (let q = 0; q < 4; q++) { I.setComponent(v, q, top[q]?.[0] ?? 0); W.setComponent(v, q, (top[q]?.[1] ?? 0) / sum); }
+    }
+  }
+}
+
 let model = null; // { geometry, materials, rest, len, inverse }
 export async function loadRunner(tries = 4) {
   try {
@@ -50,9 +71,14 @@ export async function loadRunner(tries = 4) {
       if (foot) along.y = 0; rest[k] = frame(new THREE.Matrix4(), at, trunk ? DOWN : along, foot ? UP : hand ? T1.set(-side, 0, -.12) : FRONT);
     }
     addTwists(meshes.map(o => o.geometry), names, rest, j.elbowL.distanceTo(j.wristL));
+    const roll = {}; for (const [s, side] of SIDES) { // how far the palm is turned from the elbow's front when the arm hangs at rest
+      const d = j['wrist' + s].clone().sub(j['elbow' + s]).normalize(), h = j['knuckle' + s].clone().sub(j['wrist' + s]).normalize(), palm = V(-side, 0, -.12), a = FRONT.clone().addScaledVector(d, -FRONT.dot(d)).normalize(), b = palm.clone().addScaledVector(d, -palm.dot(d)).normalize();
+      roll[s] = Math.atan2(V().crossVectors(a, b).dot(d), a.dot(b)); names.push('wrist' + s); rest['wrist' + s] = frame(new THREE.Matrix4(), j['wrist' + s], d.add(h).normalize(), palm);
+    }
+    for (const s of ['L', 'R']) fillWrists(meshes.map(o => o.geometry), names, rest, j['elbow' + s].distanceTo(j['wrist' + s]), s);
     const materials = meshes.map(o => new THREE.MeshLambertMaterial({ map: o.material.map, alphaTest: .4, side: THREE.DoubleSide })); for (const m of materials) m.map.anisotropy = 4;
     const span = (a, b) => j[a].distanceTo(j[b]), local = (k, p) => p.clone().applyMatrix4(rest[k].clone().invert());
-    model = { suits: materials.map(m => m.map), geometry: meshes[0].geometry, far: meshes[1].geometry, materials, names, inverse: names.map(k => rest[k].clone().invert()), torso: j.chest.distanceTo(j.pelvis),
+    model = { roll, suits: materials.map(m => m.map), geometry: meshes[0].geometry, far: meshes[1].geometry, materials, names, inverse: names.map(k => rest[k].clone().invert()), torso: j.chest.distanceTo(j.pelvis),
       thigh: (span('hipR', 'kneeR') + span('hipL', 'kneeL')) / 2, shin: (span('kneeR', 'ankleR') + span('kneeL', 'ankleL')) / 2, upper: span('armR', 'elbowR'), lower: span('elbowR', 'wristR'), ankle: joints.ankleR[1], bone: { finger: span('knuckleL', 'midL'), tip: span(bones.tipsL[0], bones.tipsL[1]), thumb: span(bones.thumbL[0], bones.thumbL[1]) },
       hip: { R: local('pelvis', j.hipR), L: local('pelvis', j.hipL) }, arm: { R: local('chest', j.armR), L: local('chest', j.armL) }, knuckle: { R: local('handR', j.knuckleR), L: local('handL', j.knuckleL) }, mid: { R: local('fingersR', j.midR), L: local('fingersL', j.midL) }, thumb: { R: local('handR', j.thumbR), L: local('handL', j.thumbL) } };
     materials.forEach((m, i) => { m.team = BAKED[i]; if (TEAM_COLORS[i] !== BAKED[i]) dye(m, i); });
@@ -170,8 +196,8 @@ export function setArm(bones, s, from, h, g, pole, long = 1) {
   POINT.set(...g.palm).applyMatrix4(h).addScaledVector(HAND, -.045); reach(from, POINT, model.upper, model.lower * long, pole, 1);
   put(bones, 'upper' + s, from, D1, H1); put(bones, 'lower' + s, MID, D2, H2.normalize()).scale(LONG.set(1, long, 1));
   // Turn from the elbow's roll to the hand's, a third at a time.
-  X.copy(PALM).addScaledVector(D2, -PALM.dot(D2)).normalize(); const turn = Math.atan2(Y.crossVectors(H2.addScaledVector(D2, -H2.dot(D2)).normalize(), X).dot(D2), H2.dot(X)); for (let i = 1; i <= TWISTS; i++) put(bones, 'twist' + i + s, MID, D2, T1.copy(H2).applyAxisAngle(D2, turn * i / TWISTS)).scale(LONG);
-  const hand = put(bones, 'hand' + s, END, HAND, PALM), bend = (out, front, a) => { const c = Math.cos(a), q = Math.sin(a); out.copy(HAND).multiplyScalar(c).addScaledVector(PALM, q); front.copy(PALM).multiplyScalar(c).addScaledVector(HAND, -q); };
+  X.copy(PALM).addScaledVector(D2, -PALM.dot(D2)).normalize(); let turn = Math.atan2(Y.crossVectors(H2.addScaledVector(D2, -H2.dot(D2)).normalize(), X).dot(D2), H2.dot(X)) - model.roll[s]; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); for (let i = 1; i <= TWISTS; i++) put(bones, 'twist' + i + s, MID, D2, T1.copy(H2).applyAxisAngle(D2, turn * i / TWISTS)).scale(LONG);
+  put(bones, 'wrist' + s, END, T1.copy(D2).add(HAND).normalize(), PALM); const hand = put(bones, 'hand' + s, END, HAND, PALM), bend = (out, front, a) => { const c = Math.cos(a), q = Math.sin(a); out.copy(HAND).multiplyScalar(c).addScaledVector(PALM, q); front.copy(PALM).multiplyScalar(c).addScaledVector(HAND, -q); };
   bend(D1, H1, g.curl[0]); const f = put(bones, 'fingers' + s, MID.copy(model.knuckle[s]).applyMatrix4(hand), D1, H1); bend(D1, H1, g.curl[0] + g.curl[1]); put(bones, 'tips' + s, MID.copy(model.mid[s]).applyMatrix4(f), D1, H1);
   put(bones, 'thumb' + s, MID.copy(model.thumb[s]).applyMatrix4(hand), D1.set(...g.thumb).transformDirection(h), PALM);
 }
@@ -180,7 +206,7 @@ export function setArm(bones, s, from, h, g, pole, long = 1) {
 export class Arms {
   constructor(team) { this.team = team; this.root = new THREE.Group(); this.reload = 0; }
   dress() {
-    const { geometry: g, names, inverse } = model, arm = names.map(k => /^(upper|lower|twist|hand|fingers|tips|thumb)/.test(k)), strongest = i => { let out = 0; for (let q = 0; q < 4; q++) if (!arm[g.attributes.skinIndex.getComponent(i, q)]) out += g.attributes.skinWeight.getComponent(i, q); return out < .001; }, idx = [];
+    const { geometry: g, names, inverse } = model, arm = names.map(k => /^(upper|lower|twist|wrist|hand|fingers|tips|thumb)/.test(k)), strongest = i => { let out = 0; for (let q = 0; q < 4; q++) if (!arm[g.attributes.skinIndex.getComponent(i, q)]) out += g.attributes.skinWeight.getComponent(i, q); return out < .001; }, idx = [];
     for (let i = 0; i < g.index.count; i += 3) { const t = [0, 1, 2].map(k => g.index.getX(i + k)); if (t.every(strongest)) idx.push(...t); }
     this.geometry = new THREE.BufferGeometry(); for (const k in g.attributes) this.geometry.setAttribute(k, g.attributes[k]); this.geometry.setIndex(idx); this.material = new THREE.MeshStandardMaterial({ map: model.materials[this.team].map, color: 0xc8c8c8, roughness: .85, metalness: 0, envMapIntensity: .3, side: THREE.DoubleSide });
     this.bones = {}; const list = names.map((k, i) => { const b = this.bones[k] = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrix.copy(inverse[i]).invert(); this.root.add(b); return b; });
