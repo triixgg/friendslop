@@ -3,6 +3,7 @@ import { HITS, sfx } from './audio.js';
 import { SIGHTS } from './models.js';
 import { ACTIONS, SCALES, BASE, bind, cm360, keyName, resetAll, resetBinds, save, settings } from './settings.js';
 import { $, el } from './hud.js';
+import { input } from './input.js';
 
 // ---- Settings: a full-screen page with a tab per topic, stepper rows, and a panel explaining the row you're on
 const S = (key, label, min, max, step, unit, about) => ({ key, label, min, max, step, unit, about });
@@ -83,9 +84,14 @@ function drawSettings(focus, dir = 0) {
 function showTab(t) { tab = t; drawSettings(); $('settings-body').scrollTop = 0; $('about-name').textContent = t; $('about-text').textContent = 'Point at a setting to see what it does. Changes apply straight away.'; }
 $('tab-prev').onclick = () => turnTab(-1); $('tab-next').onclick = () => turnTab(1);
 function turnTab(d) { const n = Object.keys(TABS); showTab(n[(n.indexOf(tab) + d + n.length) % n.length]); }
-addEventListener('keydown', e => { if ($('settings').hidden || capture) return; if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return closeSettings(); } if (/INPUT|SELECT/.test(document.activeElement?.tagName) && document.activeElement.type === 'number') return; if (e.code === 'KeyQ' || e.code === 'KeyE') { e.preventDefault(); turnTab(e.code === 'KeyQ' ? -1 : 1); } });
+addEventListener('keydown', e => { if ($('settings').hidden || capture) return; if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); return closeSettings(); } if (/INPUT|SELECT/.test(document.activeElement?.tagName) && /number|text/.test(document.activeElement.type)) return; if (e.code === 'KeyQ' || e.code === 'KeyE') { e.preventDefault(); turnTab(e.code === 'KeyQ' ? -1 : 1); } });
 export function openSettings() { $('settings').hidden = false; $('settings').classList.toggle('playing', !$('hud').hidden); showTab(tab); }
 export function closeSettings() { capture = null; $('settings').hidden = true; }
+// The bar behind the small print. What it turns on lasts until the page is closed.
+const CODES = { aimer: () => (input.lock = !input.lock) ? 'Aim lock on' : 'Aim lock off' };
+const bar = open => { $('secret').hidden = !open; $('saved').hidden = open; $('secret').value = ''; if (open) $('secret').focus(); };
+$('saved').onclick = () => bar(true); $('secret').onblur = () => bar(false);
+$('secret').onkeydown = e => { if (e.key !== 'Enter') return; const said = CODES[$('secret').value.trim().toLowerCase()]?.(); $('secret').value = ''; if (!said) return; $('secret').blur(); $('saved').textContent = said; setTimeout(() => { $('saved').textContent = 'Saved in this browser'; }, 1800); };
 $('settings-close').onclick = closeSettings;
 let sure = 0;
 $('settings-reset').onclick = e => {                          // click twice: embedded pages can't show confirm()

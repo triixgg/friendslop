@@ -148,7 +148,7 @@ export class Game {
       if (!this.snaps.length) { buttons(); continue; }
       // Working on the bomb puts you on one knee, for real: everyone sees and hits you there.
       let btn = buttons(); if (this.job && Math.hypot(this.s.vx, this.s.vz) < 3) btn |= B.CROUCH;
-      const cmd = { seq: ++this.seq, btn, ...view() }, y = this.s.y, wasGround = this.s.ground, m = this.s.mantle;
+      if (input.lock) this.lockOn(btn); const cmd = { seq: ++this.seq, btn, ...view() }, y = this.s.y, wasGround = this.s.ground, m = this.s.mantle;
       this.keepPrev(); step(this.s, cmd, this.ctx, this.hooks);
       const dy = this.s.y - y; if (wasGround && this.s.ground && !m && Math.abs(dy) > .04) { this.stepOff = Math.max(-.6, Math.min(.6, this.stepOff - dy)); this.prev.y += dy; }
       this.pending.push(cmd); if (this.pending.length > 240) this.pending.shift();
@@ -156,6 +156,19 @@ export class Game {
     }
     // Usually two commands per packet, but a trigger pull goes out right away.
     if (this.outbox.length >= 2 || (this.outbox.length > fired && this.sinceShot === 0)) { this.net.sendRaw(encodeInput(this.outbox.slice(-120), this.drawTime ?? this.net.viewTime())); this.outbox = []; }
+  }
+  /** The secret code from the settings: while you aim or fire, your view stays on the head of whichever enemy in sight is nearest your crosshair. */
+  lockOn(btn) {
+    const s = this.s, mine = this.info.get(this.me)?.team; if (!s.alive || this.job || !input.active || !(btn & (B.ADS | B.FIRE))) { this.target = null; return; }
+    const ox = s.x + s.vx * DT, oy = eyeY(s) + s.vy * DT, oz = s.z + s.vz * DT, now = view(); let best = null, score = 1e9;
+    for (const [id, e] of this.seen ?? []) {
+      if (id === this.me || !(e.flags & F.ALIVE) || e.flags & F.SHIELD || (this.info.get(id)?.team ?? mine) === mine) continue;
+      for (const y of [e.y + e.h - .17, e.y + e.h * .55]) {
+        const dx = e.x - ox, dy = y - oy, dz = e.z - oz, d = Math.hypot(dx, dy, dz) || 1; if (raycast(this.map.solids, ox, oy, oz, dx / d, dy / d, dz / d, d)) continue;
+        const yaw = Math.atan2(-dx, -dz), pitch = Math.asin(dy / d), off = id === this.target ? -1 : Math.hypot(angle(now.yaw, yaw, 1) - now.yaw, pitch - now.pitch); if (off < score) { score = off; best = { id, yaw, pitch }; } break;
+      }
+    }
+    this.target = best?.id ?? null; if (best) { input.yaw = angle(now.yaw, best.yaw, 1) - input.recoilYaw; input.pitch = best.pitch - input.recoil; }
   }
   interpolate() {
     const t = Math.max(this.drawTime ?? 0, this.net.viewTime(this.last)), q = this.snaps; this.drawTime = t; if (!q.length) return;

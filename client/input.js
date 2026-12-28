@@ -8,7 +8,7 @@ let latched = 0;                                              // presses since t
 const toggles = { ads: false, crouch: false, sprint: false };
 const byId = Object.fromEntries(ACTIONS.map(a => [a.id, a]));
 
-export const input = { active: false, yaw: 0, pitch: 0, recoil: 0, recoilYaw: 0, zoomScale: 1, free: false, edge: [0, 0], onAction: null, onUnlock: null };
+export const input = { active: false, yaw: 0, pitch: 0, recoil: 0, recoilYaw: 0, zoomScale: 1, free: false, lock: false, edge: [0, 0], onAction: null, onUnlock: null };
 const RAD = Math.PI / 180, LIMIT = 1.55;
 
 onSettings(s => {
