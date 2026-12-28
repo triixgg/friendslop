@@ -1,5 +1,6 @@
-// All sound is synthesised, so there is nothing to download.
+// Everything is synthesised except the hit marker sounds, which are small files in client/assets.
 import { settings } from './settings.js';
+import { modelFile } from './modelfiles.js';
 import { SURFACES, footstep, gunshot, handling } from './synth.js';
 let ac = null, noise = null, master = null;
 export function wake() {
@@ -8,7 +9,7 @@ export function wake() {
     master = ac.createDynamicsCompressor(); Object.assign(master.threshold, { value: -12 }); master.ratio.value = 5; master.attack.value = .002; master.release.value = .14; master.connect(ac.destination);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    prepare();
+    prepare(); loadHits();
   }
   if (ac.state === 'suspended') ac.resume();
 }
@@ -20,6 +21,16 @@ function prepare() {
   for (let w = 0; w < 7; w++) add('gun-' + w, 3, i => gunshot(w, ac.sampleRate, i));
   for (const k of ['out', 'in', 'bolt', 'land', 'boom']) add(k, k === 'boom' ? 2 : 3, i => handling(k, ac.sampleRate, i));
   const next = () => { const t = performance.now(); while (jobs.length && performance.now() - t < 6) jobs.shift()(); if (jobs.length) setTimeout(next, 0); }; next();
+}
+/** The hit marker sounds to choose from, as [setting, name, file]. 'classic' is made below. */
+export const HITS = [['rx', 'rxSound8', 'hit-rxsound8.wav'], ['tok', 'Tok4', 'hit-tok4.wav'], ['pew', 'Pew', 'hit-pew.wav'], ['perc', 'Perc', 'hit-perc.wav'], ['classic', 'Classic']];
+const hits = {}; let ready = null;
+const loadHits = () => ready ??= Promise.all(HITS.map(async ([id, , file]) => { if (file) try { hits[id] = await ac.decodeAudioData(await modelFile(file)); } catch (e) { console.warn(`Could not load ${file}`, e); } }));
+/** Goes straight to the speakers: through the shared compressor, your own gunfire would squash it. Headshots sound higher. */
+function marker(head) {
+  const level = settings.hitVolume * settings.volume; if (!ac || level < .002) return; const g = ac.createGain(); g.connect(ac.destination); g.gain.value = level * 1.2;
+  const b = hits[settings.hitSound]; if (!b) return tone(g, head ? 1750 : 1050, head ? 1500 : 850, .06, .3, 'triangle');
+  const s = ac.createBufferSource(); s.buffer = b; s.playbackRate.value = head ? 1.3 : 1; s.connect(g); s.start();
 }
 let last = null;
 /** Far sounds lose their top end, the way real ones do. */
@@ -56,7 +67,7 @@ function tone(to, from, dest, len, vol, type = 'sine', delay = 0) {
 const play = (vol, at, fn) => { if (!ac) return; const g = out(vol, at); if (g) fn(g); };
 
 export const sfx = {
-  shot: (w, at) => play(at ? 0.95 : 0.55, at, g => take(g, 'gun-' + w, at)),
+  shot: (w, at) => play(at ? 0.5 : 0.27, at, g => take(g, 'gun-' + w, at)),
   step: (at, floor = 'stone', effort = 1) => play((at ? 0.85 : 0.2) * effort, at, g => take(g, 'step-' + floor, at, { drift: .07 })),
   jump: at => play(0.12, at, g => hiss(g, 700, 0.8, 0.1, 0.7)),
   land: (at, hard = 1) => play(0.4 * hard, at, g => take(g, 'land', at, { drift: .06 })),
@@ -68,7 +79,8 @@ export const sfx = {
   melee: at => play(0.4, at, g => hiss(g, 1300, 0.7, 0.16, 0.7)),
   bounce: at => play(0.3, at, g => tone(g, 900, 500, 0.06, 0.6, 'triangle')),
   boom: at => play(1.5, at, g => take(g, 'boom', at)),
-  hit: head => play(settings.hitVolume * 0.6, null, g => tone(g, head ? 1750 : 1050, head ? 1500 : 850, 0.06, 0.6, 'triangle')),
+  hit: marker,
+  tryHit: async () => { wake(); await loadHits(); marker(false); },   // for the settings page
   kill: () => play(settings.hitVolume * 0.7, null, g => { tone(g, 700, 690, 0.09, 0.5, 'triangle'); tone(g, 1050, 1040, 0.18, 0.6, 'triangle', 0.07); }),
   hurt: () => play(0.4, null, g => tone(g, 210, 90, 0.13, 0.8, 'triangle')),
   beep: hi => play(0.3, null, g => tone(g, hi ? 880 : 520, hi ? 870 : 515, hi ? 0.35 : 0.12, 0.5, 'triangle')),

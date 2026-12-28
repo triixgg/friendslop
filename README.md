@@ -1,7 +1,7 @@
 # friendslop
 
 A fast arena FPS for private lobbies, 1v1 up to 4v4, that runs in the browser. Friends open a link and play.
-The maps, sounds and most weapons are generated in code. Model files are credited below.
+The maps, most sounds and most weapons are generated in code. Model files are credited below.
 
 ## Run it
 
@@ -57,7 +57,7 @@ Saltmarket is the big one, for 3v3 and 4v4. The others suit smaller teams. If a 
 | Movement feel | `MOVE` in `shared/sim.js` |
 | Maps | `shared/maps.js` (layout), `client/dressing.js` (detail), `client/surfaces.js` (textures) |
 | Player model and poses | `client/character.js`, `scripts/prepare-runner.js` |
-| Sounds | `client/synth.js`; `node scripts/sound-reel.js out.wav` renders a preview |
+| Sounds | `client/synth.js`; `node scripts/sound-reel.js out.wav` renders a preview. Hit markers: files in `client/assets`, listed in `client/audio.js` |
 | In-match display | `client/hud.js`, `client/style.css` |
 | Lobby options | `shared/rules.js` |
 | Default keybinds and settings | `client/settings.js` |

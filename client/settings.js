@@ -19,7 +19,7 @@ export const DEFAULTS = {
   adsMode: 'hold', crouchMode: 'hold', sprintMode: 'auto',
   fov: 103, adsFov: true, renderScale: 1, shadows: true, detail: 'high', antialias: true, bob: 0.6, showFps: true, dmgNumbers: true,
   crossColor: '#ffffff', crossSize: 6, crossGap: 4, crossWidth: 2, crossDot: false, crossOutline: true, crossSpread: true,
-  volume: 0.6, hitVolume: 0.8,
+  volume: 0.6, hitVolume: 0.8, hitSound: 'tok',
   primary: 1, secondary: 5, reticle: '#ff4a3d',
   sights: { 0: 'holo', 1: 'dot', 3: 'iron', 4: 'holo', 5: 'iron', 6: 'iron' },
 };

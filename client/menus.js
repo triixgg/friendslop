@@ -1,5 +1,6 @@
 import { RULES } from '../shared/rules.js';
 import { WEAPONS, PRIMARIES, SECONDARIES } from '../shared/weapons.js';
+import { HITS, sfx } from './audio.js';
 import { SIGHTS } from './models.js';
 import { MAPS } from '../shared/maps.js';
 import { ACTIONS, SCALES, BASE, bind, cm360, keyName, resetAll, resetBinds, save, settings } from './settings.js';
@@ -24,7 +25,7 @@ const TABS = {
   Keybinds: ['M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M8 14h8', [H('How keys behave'), P('sprintMode', 'Sprint', [['auto', 'Automatic'], ...HT], 'Automatic always sprints, and the sprint key makes you walk instead.'), P('crouchMode', 'Crouch and slide', HT, 'Hold keeps you low while the key is down. Toggle switches with each press.'), P('adsMode', 'Aim down sights', HT, 'Hold aims while the button is down. Toggle switches with each press.'), H('Keys'), { custom: bindTable }]],
   Crosshair: ['M12 3v6M12 15v6M3 12h6M15 12h6', [{ custom: crossPreview }, H('Colour'), { key: 'crossColor', label: 'Crosshair', color: true, about: 'Colour of the hip-fire crosshair.' }, { key: 'reticle', label: 'Sight reticle', color: true, about: 'Colour of the glowing mark inside the holo and red dot.' },
     H('Shape'), S('crossSize', 'Length', 0, 30, 1, 'px', 'Length of each line.'), S('crossGap', 'Gap', 0, 30, 1, 'px', 'Space between the lines and the centre.'), S('crossWidth', 'Thickness', 1, 8, 1, 'px', 'Thickness of each line.'), T('crossDot', 'Centre dot', 'Adds a dot in the exact centre.'), T('crossOutline', 'Outline', 'A dark edge that keeps the crosshair visible on bright walls.'), T('crossSpread', 'Open with spread', 'The gap widens to show how far shots can stray.')]],
-  Audio: ['M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6', [H('Volume'), S('volume', 'Master', 0, 1, .01, '', 'Everything: guns, footsteps and explosions.'), S('hitVolume', 'Hit sounds', 0, 1, .01, '', 'The tick when you land a shot and the chime on a kill.')]],
+  Audio: ['M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6', [H('Volume'), S('volume', 'Master', 0, 1, .01, '', 'Everything: guns, footsteps and explosions.'), H('Hit marker'), { ...P('hitSound', 'Hit marker sound', HITS.map(([v, n]) => [v, n]), 'What you hear when you land a shot. Headshots play it higher. Changing it plays a preview.'), preview: sfx.tryHit }, { ...S('hitVolume', 'Hit marker volume', 0, 1, .01, '', 'How loud the hit marker and the kill chime are. Zero turns them off. Let go of the slider to hear it.'), preview: sfx.tryHit }]],
 };
 let tab = 'Video', capture = null;
 
@@ -34,13 +35,13 @@ function row(o, redraw) {
   const box = el('div', 'control'), set = v => { settings[o.key] = v; save(); }; r.append(box);
   if (o.color) { const i = el('input'); i.type = 'color'; i.value = settings[o.key]; i.setAttribute('aria-label', o.label); i.oninput = () => set(i.value); box.append(i); }
   else if (o.options) {
-    const n = o.options.findIndex(([v]) => v === settings[o.key]), go = d => { set(o.options[(n + d + o.options.length) % o.options.length][0]); redraw(o.key, d); }, bt = (t, d, name) => { const b = el('button', 'step', t); b.dataset.focus = o.key + d; b.setAttribute('aria-label', `${o.label}: ${name}`); b.onclick = () => go(d); return b; };
+    const n = o.options.findIndex(([v]) => v === settings[o.key]), go = d => { set(o.options[(n + d + o.options.length) % o.options.length][0]); redraw(o.key, d); o.preview?.(); }, bt = (t, d, name) => { const b = el('button', 'step', t); b.dataset.focus = o.key + d; b.setAttribute('aria-label', `${o.label}: ${name}`); b.onclick = () => go(d); return b; };
     const mid = el('button', 'value', o.options[Math.max(0, n)][1]); mid.dataset.focus = o.key + 0; mid.setAttribute('aria-label', `${o.label}: ${mid.textContent}. Press to change`); mid.onclick = () => go(1); const pips = el('i', 'pips'); o.options.forEach((_, i) => pips.append(el('b', i === n ? 'on' : ''))); mid.append(pips); box.append(bt('‹', -1, 'previous'), mid, bt('›', 1, 'next'));
   } else {
     const a = el('input'), b = el('input'); a.type = 'range'; b.type = 'number'; for (const i of [a, b]) { i.min = o.min; i.max = o.max; i.step = o.step; i.value = settings[o.key]; i.setAttribute('aria-label', o.label); } b.step = 'any';
     const fill = () => a.style.setProperty('--f', (settings[o.key] - o.min) / (o.max - o.min) * 100 + '%'); fill();
     const put = (v, from) => { v = Math.min(o.max, Math.max(o.min, v)); if (!Number.isFinite(v)) return; settings[o.key] = v; if (from !== a) a.value = v; if (from !== b) b.value = v; fill(); save(); document.dispatchEvent(new Event('sens')); };
-    a.oninput = () => put(+a.value, a); b.oninput = () => { if (b.value !== '' && +b.value >= o.min) put(+b.value, b); }; b.onchange = () => { put(b.value === '' ? settings[o.key] : +b.value); }; box.append(a, b, el('small', '', o.unit));
+    a.oninput = () => put(+a.value, a); b.oninput = () => { if (b.value !== '' && +b.value >= o.min) put(+b.value, b); }; a.onchange = () => o.preview?.(); b.onchange = () => { put(b.value === '' ? settings[o.key] : +b.value); o.preview?.(); }; box.append(a, b, el('small', '', o.unit));
   }
   return r;
 }

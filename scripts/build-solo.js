@@ -6,7 +6,7 @@ const root = new URL('../', import.meta.url).pathname, out = root + 'dist/';
 await rm(out, { recursive: true, force: true }); await mkdir(out);
 await build({
   entryPoints: [root + 'client/main.js'], outfile: out + 'game.js', bundle: true, format: 'esm', target: 'es2022', legalComments: 'inline',
-  loader: { '.glb': 'binary' },
+  loader: { '.glb': 'binary', '.wav': 'binary' },
   plugins: [{ name: 'solo', setup(b) {
     b.onResolve({ filter: /^\.\/net\.js$/ }, a => a.importer.endsWith('main.js') ? { path: root + 'client/net-local.js' } : null);
     b.onResolve({ filter: /^\.\/modelfiles\.js$/ }, () => ({ path: root + 'client/modelfiles-inline.js' }));

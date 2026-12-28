@@ -1,2 +1,2 @@
-// Where model files come from. The solo build swaps this for modelfiles-inline.js.
+// Where model and sound files come from. The solo build swaps this for modelfiles-inline.js.
 export const modelFile = async name => { const r = await fetch('assets/' + name); if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); };
