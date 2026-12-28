@@ -67,7 +67,7 @@ Team Alpha and Team Bravo. The host can set each team's color in the lobby; suit
 - Hip fire is accurate for everything but the shotgun and the sniper, even while moving or jumping. The sniper only shoots straight when you are scoped in **and** standing still; a red ring in the scope shows how far it can stray. Aiming adds zoom and removes the last bit of spread.
 - There is no visual recoil: the gun stays put when it fires, and shots always go to the centre of the screen.
 - Every gun except the sniper can use iron sights, a holo or a red dot. Pick them under your loadout, even mid-match.
-- The Shrike carries two 30-round magazines clamped together. Changing to the second takes 0.4 s; once both are used, a full reload takes 1.2 s. The small number beside your ammo is what is left in the other one.
+- The ARX-250 carries two 30-round magazines clamped together. Changing to the second takes 0.4 s; once both are used, a full reload takes 1.2 s. The small number beside your ammo is what is left in the other one.
 - The view climbs gently as you fire and settles into a sway you can learn. Pull down to hold it.
 - You keep 88% of your speed while aiming, so strafe, hop and duck through fights.
 
@@ -89,11 +89,11 @@ Team Alpha and Team Bravo. The host can set each team's color in the lobby; suit
 
 ## Credits
 
-- Wasp: ["Mp5"](https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608) by [Long Nguyễn](https://sketchfab.com/LongNguyen89), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Realigned, relit, and shown without its iron sights when an optic is fitted; the file itself is unmodified.
+- MP5K: ["Mp5"](https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608) by [Long Nguyễn](https://sketchfab.com/LongNguyen89), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Realigned, relit, and shown without its iron sights when an optic is fitted; the file itself is unmodified.
 - Players: ["Player model"](https://sketchfab.com/3d-models/player-model-da670d71c2dc4b3387fa67a7c53c1665) by [Just8](https://sketchfab.com/Just8), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Recoloured per team with the red removed, HQ logo added, simplified, and skinned to a skeleton by `scripts/prepare-runner.js`.
-- Kestrel: ["AR15"](https://sketchfab.com/3d-models/ar15-4728f22de29a43a3bc222f8389005ca2) by TORI106, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified, realigned and repacked by `scripts/prepare-gun.js`.
-- Breaker: ["YJ12-3 Tactical Shotgun (Modernized Type 97-2)"](https://sketchfab.com/3d-models/yj12-3-tactical-shotgunmodernized-type-97-2-de4b7fbea19b44dea56573a854b6b569) by SpinningBolt, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Simplified, realigned and repacked. **Non-commercial only:** replace it before making money with this game.
-- Finch: "Glock 19 Gen 6" by AisuruArmy (Sketchfab Standard licence), and a gunshot tagged "SFX Producer". Neither may be passed on as a file, so they are **not in this repository**. Put them in `client/assets/licensed/` as `pistol.glb` and `pistol-shot.wav` (`scripts/prepare-pistol.js` makes the first). Without them the game uses a built-in pistol and sound.
+- VK-47: ["AR15"](https://sketchfab.com/3d-models/ar15-4728f22de29a43a3bc222f8389005ca2) by TORI106, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified, realigned and repacked by `scripts/prepare-gun.js`.
+- M-12 Riot: ["YJ12-3 Tactical Shotgun (Modernized Type 97-2)"](https://sketchfab.com/3d-models/yj12-3-tactical-shotgunmodernized-type-97-2-de4b7fbea19b44dea56573a854b6b569) by SpinningBolt, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Simplified, realigned and repacked. **Non-commercial only:** replace it before making money with this game.
+- P-19: "Glock 19 Gen 6" by AisuruArmy (Sketchfab Standard licence), and a gunshot tagged "SFX Producer". Neither may be passed on as a file, so they are **not in this repository**. Put them in `client/assets/licensed/` as `pistol.glb` and `pistol-shot.wav` (`scripts/prepare-pistol.js` makes the first). Without them the game uses a built-in pistol and sound.
 - Steps on metal: "Footsteps on metal floor" by freesound_community on [Pixabay](https://pixabay.com/sound-effects/), [Pixabay licence](https://pixabay.com/service/license-summary/), cut into single steps.
 - Wall and floor materials: scans from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), CC0.
 

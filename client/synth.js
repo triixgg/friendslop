@@ -22,14 +22,14 @@ function finish(out, sr, drive, peak) {
 
 // crack: supersonic snap · blast: [volume, start Hz, end Hz, seconds] · body: [volume, from Hz, to Hz, seconds] · bolt: [seconds after the shot, volume, pitch] · tail: [volume, seconds, Hz]
 const SHOTS = [
-  { crack: .9, blast: [1.15, 7600, 620, .052], body: [1.15, 185, 58, .05], bolt: [[.034, .34, 1], [.066, .26, .82]], tail: [.3, .34, 1050], drive: 2.3 },              // Kestrel
-  { crack: .55, blast: [.95, 8800, 900, .034], body: [.85, 235, 88, .034], bolt: [[.024, .42, 1.25], [.047, .32, 1.05]], tail: [.17, .2, 1500], drive: 2 },               // Wasp
-  { crack: 1.5, blast: [1.5, 6800, 330, .12], body: [1.6, 135, 36, .11], bolt: [], tail: [.62, .85, 640], drive: 3.1 },                                                 // Longbill
-  { crack: .5, blast: [1.6, 4700, 300, .115], body: [1.7, 125, 38, .1], bolt: [], tail: [.46, .55, 520], drive: 3 },                                                    // Breaker
-  { crack: .85, blast: [1.3, 6200, 480, .066], body: [1.45, 155, 47, .066], bolt: [[.04, .4, .78], [.082, .32, .66]], tail: [.36, .42, 820], drive: 2.7 },              // Drumlin
-  { crack: .75, blast: [.85, 9200, 1050, .032], body: [.75, 265, 98, .03], bolt: [[.028, .4, 1.35], [.054, .3, 1.15]], tail: [.18, .24, 1500], drive: 1.9 },            // Finch
-  { crack: 1.25, blast: [1.4, 7000, 420, .084], body: [1.45, 160, 44, .08], bolt: [[.012, .18, 1.1]], tail: [.46, .6, 760], drive: 2.8 },                               // Gavel
-  { crack: .8, blast: [1.02, 8300, 760, .042], body: [.98, 212, 70, .042], bolt: [[.027, .4, 1.14], [.054, .3, .95]], tail: [.24, .28, 1250], drive: 2.15 },             // Shrike
+  { crack: .9, blast: [1.15, 7600, 620, .052], body: [1.15, 185, 58, .05], bolt: [[.034, .34, 1], [.066, .26, .82]], tail: [.3, .34, 1050], drive: 2.3 },              // VK-47
+  { crack: .55, blast: [.95, 8800, 900, .034], body: [.85, 235, 88, .034], bolt: [[.024, .42, 1.25], [.047, .32, 1.05]], tail: [.17, .2, 1500], drive: 2 },               // MP5K
+  { crack: 1.5, blast: [1.5, 6800, 330, .12], body: [1.6, 135, 36, .11], bolt: [], tail: [.62, .85, 640], drive: 3.1 },                                                 // M-98 Phantom
+  { crack: .5, blast: [1.6, 4700, 300, .115], body: [1.7, 125, 38, .1], bolt: [], tail: [.46, .55, 520], drive: 3 },                                                    // M-12 Riot
+  { crack: .85, blast: [1.3, 6200, 480, .066], body: [1.45, 155, 47, .066], bolt: [[.04, .4, .78], [.082, .32, .66]], tail: [.36, .42, 820], drive: 2.7 },              // M60 Titan
+  { crack: .75, blast: [.85, 9200, 1050, .032], body: [.75, 265, 98, .03], bolt: [[.028, .4, 1.35], [.054, .3, 1.15]], tail: [.18, .24, 1500], drive: 1.9 },            // P-19
+  { crack: 1.25, blast: [1.4, 7000, 420, .084], body: [1.45, 160, 44, .08], bolt: [[.012, .18, 1.1]], tail: [.46, .6, 760], drive: 2.8 },                               // .44 Revenant
+  { crack: .8, blast: [1.02, 8300, 760, .042], body: [.98, 212, 70, .042], bolt: [[.027, .4, 1.14], [.054, .3, .95]], tail: [.24, .28, 1250], drive: 2.15 },             // ARX-250
 ];
 export function gunshot(id, sr, seed = 1) {
   const s = SHOTS[id], r = randomiser(seed * 7919 + id * 131 + 1), len = .12 + s.tail[1] * 2.6, out = new Float32Array(Math.floor(len * sr));

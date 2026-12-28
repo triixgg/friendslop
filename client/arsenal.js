@@ -13,7 +13,7 @@ function irons(k, y, rear, front, rb, fb) {
   k.screw(front, fb + .0035, .026, .0022); return y;
 }
 const G = [];
-// Kestrel: rifle with a slotted wedge handguard and an open strut stock
+// VK-47: rifle with a slotted wedge handguard and an open strut stock
 G[0] = { top: .072, muzzle: .625, aimZ: -.2, rail: [.072, .045, 1], build(k, iron) {
   k.plate([[-.12, .0], [-.12, .044], [.21, .044], [.21, .002], [.15, -.024], [.055, -.026], [.03, -.004]], .044, OLIVE, { bevel: .004 });
   k.plate([[-.125, .038], [-.112, .064], [.2, .064], [.222, .038]], .04, STEEL, { bevel: .005 }); k.rail(-.095, .215, .072);
@@ -27,10 +27,10 @@ G[0] = { top: .072, muzzle: .625, aimZ: -.2, rail: [.072, .045, 1], build(k, iro
   k.box(.05, .122, .044, .057, .0415, VOID, { wear: 0 }); k.box(.062, .118, .046, .055, .042, SILVER); k.box(-.06, -.03, .05, .06, .058, BLACK, { bevel: .003 });
   for (const [f, y] of [[-.1, .02], [.19, .018], [.035, .03], [.16, .03]]) k.screw(f, y, .044); k.box(-.09, -.06, .01, .014, .0446, BRASS, { bevel: .0004 }); k.pin(.007, .05, .0, .022, BLACK);
   return iron ? irons(k, .108, -.02, .4, .072, .066) : 0; } };
-// Wasp uses a model file; this compact stand-in shows only until that loads
+// MP5K uses a model file; this compact stand-in shows only until that loads
 G[1] = { top: .066, muzzle: .38, aimZ: -.2, rail: [.066, .045, 1], build(k, iron) {
   k.plate([[-.1, -.004], [-.1, .058], [.2, .058], [.2, .0]], .04, STEEL, { bevel: .006 }); k.tube(.017, .19, .34, .03, BLACK); k.tube(.01, .33, .38, .03, STEEL); k.muzzle(.38, .03, .006); k.grip(BLACK); k.trigger(); k.plate([[.1, 0], [.14, 0], [.16, -.19], [.12, -.19]], .024, BLACK); return iron ? irons(k, .1, -.02, .18, .058, .058) : 0; } };
-// Longbill: chassis bolt gun with a fluted barrel and a big glass
+// M-98 Phantom: chassis bolt gun with a fluted barrel and a big glass
 G[2] = { top: .06, muzzle: .92, build(k) {
   k.plate([[-.14, -.004], [-.14, .032], [.36, .03], [.42, .02], [.41, -.002], [.3, -.014], [.17, -.026], [.04, -.022]], .05, OLIVE, { bevel: .008, holes: [0, 1, 2].map(i => [[.235 + i * .045, .002], [.258 + i * .045, .003], [.264 + i * .045, .018], [.241 + i * .045, .018]]) });
   k.tube(.0195, -.13, .24, .042, STEEL, { seg: 20 }); k.rail(-.12, .2, .067); k.tube(.0155, .24, .82, .042, STEEL, { r1: .0115, seg: 12, wear: .5 }); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; k.tube(.003, .3, .76, .042 + Math.sin(a) * .0128, VOID, { x: Math.cos(a) * .0128, seg: 6 }); }
@@ -42,7 +42,7 @@ G[2] = { top: .06, muzzle: .92, build(k) {
   k.post(.013, y, y + .034, .0, BLACK, 0, 18); k.post(.0142, y + .024, y + .036, .0, STEEL, 0, 14); k.pin(.012, .028, .0, y, BLACK, .024, 18); for (const f of [-.075, .085]) { k.box(f - .012, f + .012, .062, y - .008, .024, STEEL, { bevel: .003 }); k.tube(.0205, f - .01, f + .01, y, STEEL, { seg: 24 }); k.screw(f, y - .02, .03); }
   for (const x of [-.018, .018]) { k.tube(.006, .39, .6, -.004, BLACK, { x }); k.tube(.009, .595, .618, -.004, OLIVE, { x }); } k.box(.36, .4, -.016, .004, .05, STEEL, { bevel: .004 }); for (const f of [-.11, .19, .34]) k.screw(f, .014, .05);
   return y; } };
-// Breaker: twin-tube pump gun, walnut and steel, shells on the side
+// M-12 Riot: twin-tube pump gun, walnut and steel, shells on the side
 G[3] = { top: .064, muzzle: .64, aimZ: -.2, rail: [.066, .03, 1], build(k, iron) {
   k.plate([[-.105, -.012], [-.12, .03], [-.09, .058], [.15, .058], [.15, -.014], [.05, -.02]], .042, STEEL, { bevel: .006 }); k.rail(-.07, .11, .066);
   k.tube(.0142, .14, .635, .043, STEEL, { seg: 20 }); k.tube(.0165, .6, .64, .043, BLACK, { seg: 20, wear: .4 }); k.muzzle(.64, .043, .0112); k.tube(.0128, .14, .55, .011, BLACK, { seg: 18 }); k.tube(.0145, .545, .572, .011, STEEL, { seg: 10, wear: .5 });
@@ -53,7 +53,7 @@ G[3] = { top: .064, muzzle: .64, aimZ: -.2, rail: [.066, .03, 1], build(k, iron)
   k.trigger(-.01, -.014); k.box(-.05, .1, .004, .026, .012, BLACK, { x: -.026, bevel: .002 }); for (let i = 0; i < 5; i++) { const f = -.036 + i * .03; k.post(.0092, -.014, .034, f, RED, -.036, 14); k.post(.0098, -.02, -.006, f, BRASS, -.036, 14); }
   for (const [f, y] of [[-.075, .03], [.13, .02], [-.03, -.002]]) k.screw(f, y, .042); k.post(.0024, .056, .066, .62, BRASS);
   return iron ? irons(k, .098, -.02, .5, .066, .056) : 0; } };
-// Drumlin: squat belt-fed look with a drum, perforated jacket and folded bipod
+// M60 Titan: squat belt-fed look with a drum, perforated jacket and folded bipod
 G[4] = { top: .078, muzzle: .7, aimZ: -.2, rail: [.08, .045, 1.05], build(k, iron) {
   k.plate([[-.15, -.012], [-.15, .046], [.24, .046], [.24, -.016], [.05, -.02]], .058, STEEL, { bevel: .005 }); k.plate([[-.13, .042], [-.11, .072], [.19, .072], [.225, .042]], .052, BLACK, { bevel: .006 }); k.rail(-.09, .17, .08);
   k.pin(.074, .062, .125, -.086, BLACK, 0, 28); k.pin(.06, .068, .125, -.086, TAN, 0, 28); k.pin(.018, .074, .125, -.086, STEEL, 0, 16); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; k.pin(.0042, .0705, .125 + Math.cos(a) * .042, -.086 + Math.sin(a) * .042, VOID, 0, 8); } k.box(.085, .165, -.03, -.008, .05, STEEL);
@@ -64,7 +64,7 @@ G[4] = { top: .078, muzzle: .7, aimZ: -.2, rail: [.08, .045, 1.05], build(k, iro
   k.box(.0, .1, .046, .062, .059, VOID, { wear: 0 }); for (let i = 0; i < 4; i++) k.tube(.0055, .006 + i * .001, .06, .056 - i * .013, BRASS, { x: -.034 - i * .004 }); k.box(.09, .125, .05, .06, .078, SILVER, { bevel: .003 });
   for (const x of [-.02, .02]) { k.tube(.0055, .28, .53, -.036, BLACK, { x }); k.tube(.009, .27, .292, -.036, STEEL, { x }); } for (const [f, y] of [[-.13, .02], [-.05, .02], [.215, .02], [.2, .058]]) k.screw(f, y, .058);
   return iron ? irons(k, .116, -.02, .46, .08, .048) : 0; } };
-// Finch: compact pistol with a stepped slide
+// P-19: compact pistol with a stepped slide
 G[5] = { top: .05, muzzle: .205, aimZ: -.36, rail: [.05, .015, .74], build(k, iron) {
   k.plate([[-.056, .014], [-.06, .04], [-.052, .05], [.12, .05], [.19, .044], [.2, .034], [.2, .014]], .029, STEEL, { bevel: .004 }); k.grooves(-.05, -.014, .018, .046, .0296, 6, .004); k.grooves(.145, .178, .018, .042, .0296, 5, .004); k.tube(.0078, .195, .205, .032, SILVER); k.muzzle(.205, .032, .005);
   k.box(.03, .082, .036, .051, .0205, VOID, { x: .006, wear: 0 }); k.box(.034, .08, .038, .0505, .02, SILVER, { x: .005 });
@@ -72,7 +72,7 @@ G[5] = { top: .05, muzzle: .205, aimZ: -.36, rail: [.05, .015, .74], build(k, ir
   k.box(.12, .175, -.007, -.003, .021, STEEL); k.screw(.02, .004, .027, .0026); k.screw(.105, .004, .027, .0026); k.box(-.012, .016, .006, .011, .031, SILVER, { bevel: .001 }); k.plate([[-.066, .02], [-.056, .02], [-.058, .036], [-.07, .034]], .008, SILVER);
   if (!iron) return 0;
   for (const x of [-.0088, .0088]) k.box(-.046, -.036, .048, .0615, .0072, BLACK, { x, bevel: .001 }); k.box(.165, .176, .042, .0605, .0036, BLACK, { bevel: .0008 }); k.box(.1645, .1652, .0555, .0595, .0028, BRASS, { bevel: .0002 }); return .0625; } };
-// Gavel: heavy six-shot with an eight-sided barrel and walnut grip
+// .44 Revenant: heavy six-shot with an eight-sided barrel and walnut grip
 G[6] = { top: .06, muzzle: .325, aimZ: -.36, rail: [.062, .0, .74], build(k, iron) {
   k.plate([[-.052, -.012], [-.058, .034], [-.036, .056], [.102, .058], [.108, -.014], [.05, -.026]], .022, SILVER, { bevel: .004, holes: [[[.008, -.012], [.008, .046], [.078, .046], [.078, -.012]]] });
   k.tube(.0285, .01, .076, .018, STEEL, { seg: 24 }); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + .52; k.tube(.0062, .034, .0766, .018 + Math.sin(a) * .0272, VOID, { x: Math.cos(a) * .0272, seg: 10 }); k.tube(.0062, .009, .0125, .018 + Math.sin(a + .52) * .018, BRASS, { x: Math.cos(a + .52) * .018, seg: 10 }); }
@@ -82,7 +82,7 @@ G[6] = { top: .06, muzzle: .325, aimZ: -.36, rail: [.062, .0, .74], build(k, iro
   if (!iron) return 0;
   for (const x of [-.0088, .0088]) k.box(-.034, -.022, .054, .0705, .0072, BLACK, { x, bevel: .001 }); k.box(.29, .306, .056, .0695, .0036, RED, { bevel: .0008 }); return .0715; } };
 
-// Shrike: slim fast rifle with a vented eight-sided handguard, a skeleton stock and two magazines clamped side by side
+// ARX-250: slim fast rifle with a vented eight-sided handguard, a skeleton stock and two magazines clamped side by side
 G[7] = { top: .066, muzzle: .56, aimZ: -.2, rail: [.07, .045, 1], apart: .0285, build(k, iron) {
   k.plate([[-.115, .004], [-.115, .05], [-.1, .06], [.17, .06], [.185, .05], [.185, .002], [.14, -.018], [.06, -.02], [.035, -.004]], .04, STEEL, { bevel: .005 }); k.rail(-.1, .18, .07);
   k.plate([[.062, -.014], [.14, -.012], [.148, -.046], [.074, -.05]], .0295, BLACK, { bevel: .003 }); k.grooves(.084, .138, -.044, -.018, .0302, 3, -.004);
