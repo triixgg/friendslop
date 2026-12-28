@@ -20,10 +20,17 @@ test('sprint, slide and slide-hop speeds', () => {
   const s = make(); run(s, B.FWD | B.SPRINT, 1);
   assert.ok(Math.abs(speed(s) - MOVE.sprint) < 0.2, `sprint ${speed(s)}`);
   run(s, B.FWD | B.CROUCH, 0.05);
-  assert.ok(speed(s) > 10.5 && s.slide, `slide ${speed(s)}`);
+  assert.ok(speed(s) > 9.3 && s.slide, `slide ${speed(s)}`);
   run(s, B.FWD | B.JUMP, 0.05);
-  assert.ok(!s.ground && speed(s) > 10, 'jumping out of a slide keeps momentum');
+  assert.ok(!s.ground && speed(s) > 9.2, 'jumping out of a slide keeps momentum');
   run(s, B.FWD | B.CROUCH, 4); assert.equal(s.slide, 0);
+});
+test('no bunny hopping: held jump hops once, landing sheds extra speed, turning in the air never adds any', () => {
+  const s = make(); let jumps = 0; run(s, B.FWD | B.SPRINT, 1); run(s, B.FWD | B.SPRINT | B.JUMP, 3, ctx(), { jump: () => jumps++ }); assert.equal(jumps, 1);
+  const a = make(); run(a, B.FWD | B.SPRINT, 1); run(a, B.FWD | B.CROUCH, 0.05); run(a, B.JUMP, DT); const v = speed(a);
+  let yaw = 0; while (!a.ground) { yaw += 0.02; step(a, { seq: seq++, btn: B.LEFT | B.FWD, yaw, pitch: 0 }, ctx()); assert.ok(speed(a) <= v + 1e-6); }
+  assert.ok(speed(a) < v - 0.5 && speed(a) > MOVE.sprint, `landed at ${speed(a)} from ${v}`);
+  const b = make(); jumps = 0; run(b, B.JUMP, DT); while (b.vy > -6.05) run(b, 0, DT); run(b, B.JUMP, 0.3, ctx(), { jump: () => jumps++ }); assert.equal(jumps, 1, 'a press just before landing still jumps');
 });
 test('slides carry a long way on flat ground', () => {
   const s = make(); run(s, B.FWD | B.SPRINT, 1); const z = s.z; run(s, B.FWD | B.CROUCH, 0.05); let t = 0; while (s.slide && t < 5) { run(s, B.FWD | B.CROUCH, DT); t += DT; }

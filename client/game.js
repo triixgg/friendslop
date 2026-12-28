@@ -2,13 +2,14 @@
 import * as THREE from 'three';
 import { MAPS } from '../shared/maps.js';
 import { WEAPONS } from '../shared/weapons.js';
-import { DT, FIELDS, newState, step, weaponOf, eyeY, shotDirs, spreadOf, stepNade } from '../shared/sim.js';
+import { B, DT, FIELDS, newState, step, weaponOf, eyeY, shotDirs, spreadOf, stepNade } from '../shared/sim.js';
 import { raycast, rayPlayer } from '../shared/physics.js';
 import { encodeInput, F } from '../shared/protocol.js';
 import { buttons, input, setView, view } from './input.js';
 import { settings } from './settings.js';
 import { buildWorld } from './world.js';
-import { Character, gun, TEAM_COLORS } from './models.js';
+import { gun } from './models.js';
+import { Character, TEAM_COLORS } from './character.js';
 import { Effects } from './effects.js';
 import { sfx, setEar } from './audio.js';
 
@@ -41,7 +42,7 @@ export class Game {
     this.err = [0, 0, 0]; this.stepOff = 0; this.recPend = 0; this.recPendYaw = 0; this.sinceShot = 9; this.bobT = 0; this.lastYaw = 0; this.lastPitch = 0;
     this.dip = 0; this.stride = 0; this.roll = 0; this.rush = 0; this.eye = [0, 5, 0]; this.fixes = 0; this.killer = null; this.diedAt = 0;
     this.hooks = {
-      fire: s => this.onFire(s), jump: () => sfx.jump(), land: v => { if (v > 3) { sfx.land(); this.dip = Math.min(.16, v * .012); } }, slide: () => { this.stride = 0; },
+      fire: s => this.onFire(s), jump: () => sfx.jump(), land: v => { if (v > 3) { sfx.land(); this.dipPend = Math.min(.2, v * .02); } }, slide: () => { this.stride = 0; },
       mantle: () => { sfx.mantle(); this.dip = .12; }, reload: () => sfx.reload(), swap: () => sfx.swap(), dry: () => sfx.dry(), melee: () => { sfx.melee(); this.swing = 1; }, nade: () => { sfx.melee(); this.toss = 1; },
     };
     this.resize();
@@ -149,12 +150,12 @@ export class Game {
     this.sinceShot += dt; if (this.sinceShot > .13) { const k = 1 - damp(9, dt); input.recoil *= k; input.recoilYaw *= k; }
     this.simulate(dt);
     const s = this.s, w = weaponOf(s), alive = !!s.alive, k = Math.min(1, this.acc / DT), ease = damp(16, dt);
-    this.err = this.err.map(e => e * (1 - ease)); this.stepOff *= 1 - ease; this.dip *= 1 - damp(9, dt);
+    this.err = this.err.map(e => e * (1 - ease)); this.stepOff *= 1 - ease; this.dip *= 1 - damp(7, dt); { const q = (this.dipPend ?? 0) * damp(26, dt); this.dip += q; this.dipPend = (this.dipPend ?? 0) - q; }
     const v = view(), speed = Math.hypot(s.vx, s.vz); let zoom = 1;
     if (alive) {
       const h = lerp(this.prev.h, s.h, k);
       this.eye = [lerp(this.prev.x, s.x, k) + this.err[0], lerp(this.prev.y, s.y, k) + h - .14 + this.err[1] + this.stepOff - this.dip, lerp(this.prev.z, s.z, k) + this.err[2]];
-      this.roll += ((s.slide ? .055 : 0) - this.roll) * damp(10, dt);
+      this.roll += ((s.slide ? .018 : 0) - this.roll) * damp(10, dt);
       this.cam.position.set(...this.eye); this.cam.rotation.set(v.pitch, v.yaw, this.roll); if (settings.adsFov || w.scope) zoom = lerp(1, w.zoom, s.ads);
       if (s.ground && !s.slide && speed > 2) { this.stride += speed * dt; this.bobT += dt * speed * 1.35; if (this.stride > 2.7) { this.stride = 0; if (s.h > 1.4) sfx.step(); } }
     } else this.deathCam(dt);
@@ -181,10 +182,10 @@ export class Game {
     for (const [id, e] of this.seen ?? []) {
       if (id === this.me) continue; const p = this.info.get(id); if (!p) continue; let c = this.chars.get(id);
       if (!c) { c = new Character(p.name, p.team, p.team === mine); this.scene.add(c.root); this.chars.set(id, c); c.x = e.x; c.z = e.z; c.stride = 0; }
-      const alive = !!(e.flags & F.ALIVE); c.root.visible = alive && this.watching !== id; const moved = Math.hypot(e.x - c.x, e.z - c.z), v = moved < 1.5 && dt ? moved / dt : 0; c.x = e.x; c.z = e.z; c.v = lerp(c.v ?? 0, v, damp(15, dt)); if (!alive) continue;
+      const alive = !!(e.flags & F.ALIVE); c.root.visible = alive && this.watching !== id; const dx = e.x - c.x, dz = e.z - c.z, moved = Math.hypot(dx, dz), v = moved < 1.5 && dt ? moved / dt : 0; c.x = e.x; c.z = e.z; c.v = lerp(c.v ?? 0, v, damp(15, dt)); if (moved < 1.5 && dt) { c.vx = lerp(c.vx ?? 0, dx / dt, damp(15, dt)); c.vz = lerp(c.vz ?? 0, dz / dt, damp(15, dt)); } if (!alive) continue;
       const ground = !!(e.flags & F.GROUND), slide = !!(e.flags & F.SLIDE);
       if (ground && !slide && e.h > 1.4) { c.stride += moved; if (c.stride > 2.4) { c.stride = 0; if (c.v > 3) sfx.step([e.x, e.y, e.z]); } }
-      c.update(e, dt, c.v, { ground, slide, shield: !!(e.flags & F.SHIELD) }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .14 - Math.sin(e.yaw) * cp * .9, e.y + e.h - .4 + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .14 - Math.cos(e.yaw) * cp * .9];
+      c.update(e, dt, c.v, { ground, slide, shield: !!(e.flags & F.SHIELD), vx: c.vx, vz: c.vz }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .14 - Math.sin(e.yaw) * cp * .9, e.y + e.h - .38 + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .14 - Math.cos(e.yaw) * cp * .9];
     }
     for (const [id, c] of this.chars) if (this.seen && !this.seen.has(id)) { this.scene.remove(c.root); c.dispose(); this.chars.delete(id); }
   }
@@ -203,8 +204,13 @@ export class Game {
     this.swing = Math.max(0, (this.swing ?? 0) - dt * 3.4); this.toss = Math.max(0, (this.toss ?? 0) - dt * 3.2);
     const bob = settings.bob * free * (s.ground && !s.slide ? Math.min(1, speed / 8) : 0), re = s.reload > 0 ? Math.sin(Math.min(1, (1 - s.reload / w.reload) * 1.02) * Math.PI) : 0, low = (s.sw / w.draw) * .3 + (s.mantle ? .16 : 0) + Math.sin(this.toss * Math.PI) * .25, sw = Math.sin(this.swing * Math.PI);
     if (this.wasReload && !s.reload && !s.sw) sfx.ready(); this.wasReload = s.reload > 0;
-    this.rig.position.set(lerp(.19, 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16, lerp(-.2, -g.userData.sight, a) - Math.abs(Math.cos(this.bobT)) * .014 * bob - low - re * .1 - this.dip * .25 * free, lerp(-.56, g.userData.aimZ ?? -.42, a) - sw * .2);
-    this.rig.rotation.set(-re * .5 - low * 1.2, sw * .7, (s.slide ? .28 : 0) * free + re * .5);
+    // Sprinting carries the gun muzzle-up; sliding and falling let it settle low. Any shot or aim brings it straight back.
+    const busy = this.sinceShot < .45 || s.prev & B.FIRE || s.ads > .02 || s.reload > 0 || s.sw > 0 || this.swing > 0 || this.toss > 0;
+    const hurry = !busy && !s.slide && s.h > 1.5 && speed > 6.1 * this.ctx.speed * w.move ? 1 : 0; this.carry = (this.carry ?? 0) + (hurry - (this.carry ?? 0)) * damp(busy ? 34 : 9, dt);
+    this.glide = (this.glide ?? 0) + ((s.slide ? 1 : 0) - (this.glide ?? 0)) * damp(9, dt); this.lift = (this.lift ?? 0) + ((s.ground ? 0 : clamp(-s.vy * .011, .07)) - (this.lift ?? 0)) * damp(9, dt);
+    const up = this.carry * this.carry * (3 - 2 * this.carry) * free, gl = this.glide * free;
+    this.rig.position.set(up * .06 + gl * .03 + lerp(.19, 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16, lerp(-.2, -g.userData.sight, a) - Math.abs(Math.cos(this.bobT)) * .014 * bob - low - re * .1 - this.dip * .45 * free + this.lift * free - up * .07 - gl * .055, lerp(-.56, g.userData.aimZ ?? -.42, a) - sw * .2 + up * .1);
+    this.rig.rotation.set(-re * .5 - low * 1.2 + up * .95 + this.lift * 1.2 * free, sw * .7 + up * .3, gl * .1 + up * .12 + re * .5);
     this.flash.visible = this.flashT > 0 && s.ads < .5; this.flash.position.set(0, g.userData.bore, g.userData.muzzle - .03); this.flash.rotation.z = s.shots * 2.3; this.flare.position.set(0, g.userData.sight * .8, -.24); this.flare.intensity = this.flashT > 0 ? .5 : 0; this.flashT = Math.max(0, (this.flashT ?? 0) - dt);
   }
   dispose() { for (const c of this.chars.values()) c.dispose(); this.world.dispose(); this.fx.dispose(); this.nadeGeo.dispose(); this.nadeMat.dispose(); this.flash.geometry.dispose(); this.flash.material.dispose(); input.recoil = input.recoilYaw = 0; }

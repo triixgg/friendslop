@@ -26,8 +26,8 @@ Serve it over HTTPS when it isn't localhost. Browsers limit the invite-copy butt
 ## Movement
 
 - Run and hold **crouch** to slide. Slides get a speed boost (short cooldown) and gain speed downhill.
-- **Jump out of a slide** to keep the speed. Hold jump to hop on landing with no speed loss.
-- In the air, strafe and turn the same way to carve and gain a little speed.
+- **Jump out of a slide** to carry its speed through the air. Landing sheds part of it, and every jump needs its own press.
+- You can bend your path in the air, but you can't gain speed there.
 - Hold **jump and forward** into a ledge to mantle.
 
 ## Health and damage

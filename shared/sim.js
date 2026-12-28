@@ -8,17 +8,17 @@ export const STAND = 1.75, CROUCH = 1.1, EYE = 0.14;
 export const B = { FWD: 1, BACK: 2, LEFT: 4, RIGHT: 8, JUMP: 16, CROUCH: 32, SPRINT: 64, FIRE: 128, ADS: 256, RELOAD: 512, MELEE: 1024, NADE: 2048, SLOT1: 4096, SLOT2: 8192, SWAP: 16384 };
 
 export const MOVE = {
-  walk: 6.0, sprint: 7.9, crouch: 3.4, adsMul: 0.88,
-  crouchDown: 4.6, crouchUp: 4.2,                             // metres per second of height
-  accel: 16, friction: 11, stopSpeed: 3,
-  gravity: 21, jump: 7.4, coyote: 0.09,
-  airAccel: 3.2, strafeCap: 1.1, strafeAccel: 55, maxSpeed: 14.5,
-  slideMin: 5.2, slideBoost: 3.4, slideTop: 11.8, slideDrag: 3.2, slideEnd: 3.6, slideCd: 0.75, slideSteer: 1.6,
+  walk: 5.5, sprint: 7.4, crouch: 3.1, adsMul: 0.88,
+  crouchDown: 3.8, crouchUp: 3.4,                             // metres per second of height
+  accel: 11.5, friction: 8, stopSpeed: 3,
+  gravity: 19.5, jump: 6.75, coyote: 0.1, jumpBuffer: 0.12,   // jump needs a fresh press; one made just before landing still counts
+  airSteer: 10, landKeep: 0.5, maxSpeed: 12,                  // air control bends your path but never adds speed; landing sheds part of any extra
+  slideMin: 5.2, slideBoost: 2.6, slideTop: 9.9, slideDrag: 1.7, slideBite: 0.4, slideEnd: 3.7, slideCd: 1.3, slideSteer: 0.8,
   mantleReach: 1.5, mantleSpeed: 6.6,
 };
 
 // Order here is the wire order of the player's own state.
-export const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'h', 'ground', 'air', 'slide', 'slideCd', 'mantle', 'mx', 'mz', 'prev',
+export const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'h', 'ground', 'air', 'slide', 'slideCd', 'mantle', 'mx', 'mz', 'prev', 'hop',
   'alive', 'frozen', 'life', 'slot', 'w0', 'w1', 'a0', 'a1', 'cd', 'reload', 'sw', 'ads', 'shots', 'cool', 'melee', 'nades', 'nadeCd', 'trigger'];
 
 export function newState() {
@@ -122,16 +122,16 @@ function movement(s, btn, pressed, yaw, ctx, on) {
   } else s.air += DT;
   if (s.slide && (!wantLow || (s.ground && speed < M.slideEnd))) s.slide = 0;
 
-  // Jumping comes before friction, so a hop timed on landing (or held) keeps all its speed.
+  s.hop = pressed & B.JUMP ? M.jumpBuffer : Math.max(0, s.hop - DT);
   const canJump = s.ground || (s.air < M.coyote && s.vy <= 0);
-  if (btn & B.JUMP && canJump && !blocked(solids, s.x, s.y + 0.05, s.z, s.h)) {
-    s.vy = M.jump; s.ground = 0; s.air = 1; s.slide = 0;
+  if (s.hop && canJump && !blocked(solids, s.x, s.y + 0.05, s.z, s.h)) {
+    s.vy = M.jump; s.ground = 0; s.air = 1; s.slide = 0; s.hop = 0;
     on?.jump?.();
   }
 
   if (s.ground) {
     if (s.slide) {
-      const k = Math.max(0, speed - M.slideDrag * DT) / (speed || 1);
+      const k = Math.max(0, speed - (M.slideDrag + Math.max(0, M.slideTop - speed) * M.slideBite) * DT) / (speed || 1);
       s.vx *= k; s.vz *= k;
       if (wish) {                                             // steer without gaining speed
         const nx = s.vx + wx * M.slideSteer * 6 * DT, nz = s.vz + wz * M.slideSteer * 6 * DT, l = Math.hypot(nx, nz) || 1, keep = speed * k;
@@ -152,9 +152,9 @@ function movement(s, btn, pressed, yaw, ctx, on) {
   } else {
     s.vy -= M.gravity * DT;
     if (wish) {
-      accelerate(s, wx, wz, M.walk * ctx.speed, M.airAccel);
-      const add = M.strafeCap - (s.vx * wx + s.vz * wz);      // air strafing: turn with the key to carve and gain
-      if (add > 0) { const a = Math.min(add, M.strafeAccel * DT); s.vx += wx * a; s.vz += wz * a; }
+      const top = Math.max(Math.hypot(s.vx, s.vz), M.walk * ctx.speed);
+      s.vx += wx * M.airSteer * DT; s.vz += wz * M.airSteer * DT;
+      const over = Math.hypot(s.vx, s.vz) / top; if (over > 1) { s.vx /= over; s.vz /= over; }
     }
   }
   const cap = M.maxSpeed * ctx.speed, now = Math.hypot(s.vx, s.vz);
@@ -162,7 +162,11 @@ function movement(s, btn, pressed, yaw, ctx, on) {
 
   const wasGround = s.ground, fall = s.vy;
   const floor = move(solids, s, DT);
-  if (s.ground && !wasGround) on?.land?.(-fall);
+  if (s.ground && !wasGround) {
+    const v = Math.hypot(s.vx, s.vz), top = M.sprint * ctx.speed;
+    if (v > top) { const k = (top + (v - top) * M.landKeep) / v; s.vx *= k; s.vz *= k; }
+    on?.land?.(-fall);
+  }
   if (floor?.dir && s.slide) {                                // ramps feed a slide downhill and eat it uphill
     const ax = floor.dir[1] === 'x', up = floor.dir[0] === '+' ? 1 : -1;
     const g = (floor.y1 - floor.y0) / (ax ? floor.x1 - floor.x0 : floor.z1 - floor.z0);

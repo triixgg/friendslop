@@ -126,6 +126,7 @@ export class Bot {
       if (f > 0.38) btn |= B.FWD; if (f < -0.38) btn |= B.BACK; if (r > 0.38) btn |= B.RIGHT; if (r < -0.38) btn |= B.LEFT;
       if (!t) btn |= B.SPRINT;
     }
+    if (s.ground && s.prev & B.JUMP) btn &= ~B.JUMP;          // each jump needs a new press
     return { seq: ++this.seq, btn, yaw: Math.fround(this.yaw), pitch: Math.fround(Math.max(-1.5, Math.min(1.5, this.pitch))), viewTime: now };
   }
 }
