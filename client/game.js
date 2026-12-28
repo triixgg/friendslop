@@ -241,11 +241,11 @@ export class Game {
       const alive = !!(e.flags & F.ALIVE); c.root.visible = alive && this.watching !== id; c.ghost(input.eyes && p.team !== mine); const dx = e.x - c.x, dz = e.z - c.z, moved = Math.hypot(dx, dz), v = moved < 1.5 && dt ? moved / dt : 0; c.x = e.x; c.z = e.z; c.v = lerp(c.v ?? 0, v, damp(15, dt)); if (moved < 1.5 && dt) { c.vx = lerp(c.vx ?? 0, dx / dt, damp(15, dt)); c.vz = lerp(c.vz ?? 0, dz / dt, damp(15, dt)); } if (!alive) continue;
       const ground = !!(e.flags & F.GROUND), slide = !!(e.flags & F.SLIDE);
       if (ground && !slide && e.h > 1.4) { c.stride += moved; if (c.stride > 2.4) { c.stride = 0; if (c.v > 3) sfx.step([e.x, e.y, e.z], this.floor(e), c.v > 6 ? 1 : .7); } }
-      c.update(e, dt, c.v, { ground, slide, ads: !!(e.flags & F.ADS), work: this.goal?.work?.by === id ? this.goal.work : null, shield: !!(e.flags & F.SHIELD), far: Math.hypot(e.x - this.eye[0], e.z - this.eye[2]) * (this.cam.fov / 80) > 11, vx: c.vx, vz: c.vz }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .075 - Math.sin(e.yaw) * cp * .9, e.y + e.h - (e.flags & F.ADS ? .28 : .46) + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .075 - Math.cos(e.yaw) * cp * .9];
+      c.update(e, dt, c.v, { ground, slide, frag: !!(e.flags & F.FRAG), ads: !!(e.flags & F.ADS), work: this.goal?.work?.by === id ? this.goal.work : null, shield: !!(e.flags & F.SHIELD), far: Math.hypot(e.x - this.eye[0], e.z - this.eye[2]) * (this.cam.fov / 80) > 11, vx: c.vx, vz: c.vz }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .075 - Math.sin(e.yaw) * cp * .9, e.y + e.h - (e.flags & F.ADS ? .28 : .46) + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .075 - Math.cos(e.yaw) * cp * .9];
     }
     for (const [id, c] of this.chars) if (this.seen && !this.seen.has(id)) { this.scene.remove(c.root); c.dispose(); this.chars.delete(id); }
   }
-  /** The closing rings: one on the crosshair while you cook, then one on your own grenade once it is thrown. Nobody else's are ever marked, and nobody is told that you have one out. */
+  /** The closing rings: one on the crosshair while you cook, then one on your own grenade once it is thrown. Nobody else's are ever marked: you see the grenade in their hands, but not whether it is cooking. */
   fuses(alive) {
     const s = this.s, cook = alive && s.cook ? s.cook : 0; if (cook) { const beat = Math.floor(cook / NADE.fuse * 8); if (beat > this.beat) { this.beat = beat; sfx.cook(cook / NADE.fuse); } }
     const list = [...this.nades].filter(([, n]) => n.t > 0 && n.mine).map(([id, n]) => [id, n, n.t / NADE.fuse]);

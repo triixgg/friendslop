@@ -224,10 +224,10 @@ test('the tracks on Switchyard: no view from one spawn to the other, and still a
   assert.equal(open, 0); assert.ok(findPath(g.near(-74, 0, 0), g.near(74, 0, 0)).length);
 });
 
-test('nobody else is told that you are holding or cooking a grenade', () => {
+test('others see a grenade in your hands, but not that you are cooking it', () => {
   const sent = [], m = new Match({ ...defaultRules(), map: 'kiln', size: 1 }, { send() {}, snap: (id, b) => { if (id === 2) sent.push(decodeSnap(new DataView(b.buffer, b.byteOffset, b.byteLength))); }, end() {} }); for (const id of [1, 2]) m.add({ id, name: 'p' + id, team: id - 1, loadout: [0, 5] });
-  let t = 1000, seq = 0, cooked = false; const flags = new Set(); for (let i = 0; i < 60 * 8 && !cooked; i++) { const s = m.players.get(1).s, btn = m.phase !== 'live' ? 0 : s.hold ? B.FIRE : i % 2 ? B.NADE : 0; m.input(1, [0, 1].map(() => ({ seq: ++seq, btn, yaw: 0, pitch: 0, viewTime: t }))); m.tick(t += 1000 / 60); cooked = s.cook > 1; if (s.hold) { const e = sent.at(-1).ents.find(e => e.id === 1); flags.add(e.flags & ~32); assert.equal(e.weapon, 0, 'they see the gun'); } }
-  assert.ok(cooked); assert.deepEqual([...flags], [3], 'alive and on the ground, nothing more');
+  let t = 1000, seq = 0, cooked = false; const flags = new Set(); for (let i = 0; i < 60 * 8 && !cooked; i++) { const s = m.players.get(1).s, btn = m.phase !== 'live' ? 0 : s.hold ? B.FIRE : i % 2 ? B.NADE : 0; m.input(1, [0, 1].map(() => ({ seq: ++seq, btn, yaw: 0, pitch: 0, viewTime: t }))); m.tick(t += 1000 / 60); cooked = s.cook > 1; if (s.hold) { const e = sent.at(-1).ents.find(e => e.id === 1); flags.add(e.flags & ~32); } }
+  assert.ok(cooked); assert.deepEqual([...flags], [3 | 64], 'alive, on the ground, grenade out: the same before and during the cooking');
 });
 test('grenades: take out, cook while fire is held, throw on release with the fuse that is left', () => {
   const ctx = { solids: MAPS.kiln.solids, speed: 1 }, fresh = () => { const s = newState(); spawnState(s, [...MAPS.kiln.spawns[0][0].slice(0, 3)], 0, 5); return s; };
