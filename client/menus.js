@@ -5,34 +5,42 @@ import { MAPS } from '../shared/maps.js';
 import { ACTIONS, SCALES, BASE, bind, cm360, keyName, resetAll, resetBinds, save, settings } from './settings.js';
 import { $, el } from './hud.js';
 
-// ---- Settings
-const S = (key, label, min, max, step, unit = '') => ({ key, label, min, max, step, unit });
-const T = (key, label) => ({ key, label, bool: true });
-const P = (key, label, options) => ({ key, label, options });
+// ---- Settings: a full-screen page with a tab per topic, stepper rows, and a panel explaining the row you're on
+const S = (key, label, min, max, step, unit, about) => ({ key, label, min, max, step, unit, about });
+const T = (key, label, about) => ({ key, label, about, options: [[true, 'On'], [false, 'Off']] });
+const P = (key, label, options, about) => ({ key, label, options, about });
+const H = title => ({ title });
 const HT = [['hold', 'Hold'], ['toggle', 'Toggle']];
 const TABS = {
-  Mouse: [
-    S('sensX', 'Sensitivity', .01, 10, .001), T('linkSens', 'Same sensitivity up and down'), { ...S('sensY', 'Vertical sensitivity', .01, 10, .001), when: s => !s.linkSens },
-    S('adsSens', 'Aiming multiplier', .05, 3, .01, '×'), S('scopeSens', 'Sniper scope multiplier', .05, 3, .01, '×'),
-    P('adsScale', 'Aiming scales with', [['fov', 'Zoom level'], ['flat', 'Nothing (multiplier only)']]), T('invertY', 'Invert vertical look'), T('rawInput', 'Raw input (no mouse acceleration)'),
-    S('dpi', 'Mouse DPI (only for cm/360)', 100, 6400, 50), { custom: sensTools },
-  ],
-  Keybinds: [P('sprintMode', 'Sprint', [['auto', 'Automatic (key walks)'], ...HT]), P('crouchMode', 'Crouch and slide', HT), P('adsMode', 'Aim down sights', HT), { custom: bindTable }],
-  Crosshair: [{ custom: crossPreview }, { key: 'crossColor', label: 'Colour', color: true }, { key: 'reticle', label: 'Aiming reticle colour', color: true }, S('crossSize', 'Length', 0, 30, 1), S('crossGap', 'Gap', 0, 30, 1), S('crossWidth', 'Thickness', 1, 8, 1), T('crossDot', 'Centre dot'), T('crossOutline', 'Outline'), T('crossSpread', 'Open up with weapon spread')],
-  Video: [S('fov', 'Field of view', 70, 125, 1, '°'), T('adsFov', 'Zoom in when aiming'), S('renderScale', 'Render scale', .4, 1.5, .05, '×'), T('shadows', 'Shadows'), T('antialias', 'Antialiasing (after reload)'), S('bob', 'Weapon bob', 0, 1, .05), S('sway', 'Weapon sway when turning (hip only)', 0, 1.5, .05), T('dmgNumbers', 'Enemy health and damage'), T('showFps', 'Show FPS and ping')],
-  Sound: [S('volume', 'Volume', 0, 1, .01), S('hitVolume', 'Hit sounds', 0, 1, .01)],
+  Video: ['M3 5h18v11H3zM8 20h8M12 16v4', [
+    H('Display'), S('fov', 'Field of view', 70, 125, 1, '°', 'How wide you see. Higher shows more to the sides and makes everything look smaller and faster.'), T('adsFov', 'Zoom in when aiming', 'Narrows the view when you aim down sights. The sniper scope always zooms.'),
+    H('Graphics'), S('renderScale', 'Render scale', .4, 1.5, .05, '×', 'Resolution the game draws at. Lower this first if the game feels slow.'), P('detail', 'Map detail', [['high', 'High'], ['low', 'Low']], 'High adds surface relief, small props and scenery. Low keeps the same walls and cover but draws much less. Applies from the next match.'), T('shadows', 'Shadows', 'Shadows cast by the map.'), T('antialias', 'Antialiasing', 'Smooths jagged edges. Takes effect after reloading the page.'),
+    H('Camera and gun'), S('bob', 'Weapon bob', 0, 1, .05, '', 'How much the gun moves with your steps.')]],
+  HUD: ['M4 5h16v14H4zM4 9h16M8 13h4', [H('On screen'), T('dmgNumbers', 'Enemy health and damage', 'Shows a health bar and running damage beside anyone you hit.'), T('showFps', 'FPS and ping', 'Frame rate and connection delay in the top left corner.')]],
+  Sensitivity: ['M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6zM12 3v6', [
+    H('Mouse'), S('sensX', 'Sensitivity', .01, 10, .001, '', 'How far you turn for a given mouse movement. Type a number for an exact value.'), T('linkSens', 'Same up and down', 'Turn off to set vertical sensitivity on its own.'), { ...S('sensY', 'Vertical sensitivity', .01, 10, .001, '', 'How far you look up and down for a given mouse movement.'), when: s => !s.linkSens },
+    H('Aiming'), S('adsSens', 'Aiming multiplier', .05, 3, .01, '×', 'Sensitivity while aiming down sights, compared with the hip.'), S('scopeSens', 'Sniper scope multiplier', .05, 3, .01, '×', 'Sensitivity while looking through the sniper scope.'), P('adsScale', 'Scale with zoom', [['fov', 'On'], ['flat', 'Off']], 'On keeps on-screen speed the same when the view zooms in. Off uses only the multipliers above.'),
+    H('Input'), T('invertY', 'Invert vertical look', 'Push the mouse forward to look down.'), T('rawInput', 'Raw input', 'Ignores your system’s mouse acceleration.'), S('dpi', 'Mouse DPI', 100, 6400, 50, '', 'Only used to work out centimetres per turn. It never changes your aim.'), { custom: sensTools }]],
+  Keybinds: ['M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M8 14h8', [H('How keys behave'), P('sprintMode', 'Sprint', [['auto', 'Automatic'], ...HT], 'Automatic always sprints, and the sprint key makes you walk instead.'), P('crouchMode', 'Crouch and slide', HT, 'Hold keeps you low while the key is down. Toggle switches with each press.'), P('adsMode', 'Aim down sights', HT, 'Hold aims while the button is down. Toggle switches with each press.'), H('Keys'), { custom: bindTable }]],
+  Crosshair: ['M12 3v6M12 15v6M3 12h6M15 12h6', [{ custom: crossPreview }, H('Colour'), { key: 'crossColor', label: 'Crosshair', color: true, about: 'Colour of the hip-fire crosshair.' }, { key: 'reticle', label: 'Sight reticle', color: true, about: 'Colour of the glowing mark inside the holo and red dot.' },
+    H('Shape'), S('crossSize', 'Length', 0, 30, 1, 'px', 'Length of each line.'), S('crossGap', 'Gap', 0, 30, 1, 'px', 'Space between the lines and the centre.'), S('crossWidth', 'Thickness', 1, 8, 1, 'px', 'Thickness of each line.'), T('crossDot', 'Centre dot', 'Adds a dot in the exact centre.'), T('crossOutline', 'Outline', 'A dark edge that keeps the crosshair visible on bright walls.'), T('crossSpread', 'Open with spread', 'The gap widens to show how far shots can stray.')]],
+  Audio: ['M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6', [H('Volume'), S('volume', 'Master', 0, 1, .01, '', 'Everything: guns, footsteps and explosions.'), S('hitVolume', 'Hit sounds', 0, 1, .01, '', 'The tick when you land a shot and the chime on a kill.')]],
 };
-let tab = 'Mouse', capture = null;
+let tab = 'Video', capture = null;
 
 function row(o, redraw) {
-  const r = el('label', 'row'); r.append(el('span', '', o.label));
-  if (o.bool) { const i = el('input'); i.type = 'checkbox'; i.checked = settings[o.key]; i.onchange = () => { settings[o.key] = i.checked; save(); redraw(); }; r.append(i); }
-  else if (o.color) { const i = el('input'); i.type = 'color'; i.value = settings[o.key]; i.oninput = () => { settings[o.key] = i.value; save(); }; r.append(i); }
-  else if (o.options) { const i = el('select'); for (const [v, t] of o.options) i.append(new Option(t, v, false, settings[o.key] === v)); i.onchange = () => { settings[o.key] = i.value; save(); redraw(); }; r.append(i); }
-  else {
-    const a = el('input'), b = el('input'), box = el('div', 'pair'); a.type = 'range'; b.type = 'number'; for (const i of [a, b]) { i.min = o.min; i.max = o.max; i.step = o.step; i.value = settings[o.key]; } b.step = 'any'; a.setAttribute('aria-label', o.label);
-    const put = (v, from) => { v = Math.min(o.max, Math.max(o.min, v)); if (!Number.isFinite(v)) return; settings[o.key] = v; if (from !== a) a.value = v; if (from !== b) b.value = v; save(); document.dispatchEvent(new Event('sens')); };
-    a.oninput = () => put(+a.value, a); b.oninput = () => { if (b.value !== '' && +b.value >= o.min) put(+b.value, b); }; b.onchange = () => { put(b.value === '' ? settings[o.key] : +b.value); }; box.append(a, b, el('small', '', o.unit)); r.append(box);
+  if (o.title) return el('h3', 'group', o.title);
+  const r = el('div', 'row set'), tell = () => { $('about-name').textContent = o.label; $('about-text').textContent = o.about ?? ''; for (const x of r.parentElement?.children ?? []) x.classList.toggle('at', x === r); }; r.addEventListener('pointerenter', tell); r.addEventListener('focusin', tell); r.append(el('span', '', o.label));
+  const box = el('div', 'control'), set = v => { settings[o.key] = v; save(); }; r.append(box);
+  if (o.color) { const i = el('input'); i.type = 'color'; i.value = settings[o.key]; i.setAttribute('aria-label', o.label); i.oninput = () => set(i.value); box.append(i); }
+  else if (o.options) {
+    const n = o.options.findIndex(([v]) => v === settings[o.key]), go = d => { set(o.options[(n + d + o.options.length) % o.options.length][0]); redraw(o.key, d); }, bt = (t, d, name) => { const b = el('button', 'step', t); b.dataset.focus = o.key + d; b.setAttribute('aria-label', `${o.label}: ${name}`); b.onclick = () => go(d); return b; };
+    const mid = el('button', 'value', o.options[Math.max(0, n)][1]); mid.dataset.focus = o.key + 0; mid.setAttribute('aria-label', `${o.label}: ${mid.textContent}. Press to change`); mid.onclick = () => go(1); const pips = el('i', 'pips'); o.options.forEach((_, i) => pips.append(el('b', i === n ? 'on' : ''))); mid.append(pips); box.append(bt('‹', -1, 'previous'), mid, bt('›', 1, 'next'));
+  } else {
+    const a = el('input'), b = el('input'); a.type = 'range'; b.type = 'number'; for (const i of [a, b]) { i.min = o.min; i.max = o.max; i.step = o.step; i.value = settings[o.key]; i.setAttribute('aria-label', o.label); } b.step = 'any';
+    const fill = () => a.style.setProperty('--f', (settings[o.key] - o.min) / (o.max - o.min) * 100 + '%'); fill();
+    const put = (v, from) => { v = Math.min(o.max, Math.max(o.min, v)); if (!Number.isFinite(v)) return; settings[o.key] = v; if (from !== a) a.value = v; if (from !== b) b.value = v; fill(); save(); document.dispatchEvent(new Event('sens')); };
+    a.oninput = () => put(+a.value, a); b.oninput = () => { if (b.value !== '' && +b.value >= o.min) put(+b.value, b); }; b.onchange = () => { put(b.value === '' ? settings[o.key] : +b.value); }; box.append(a, b, el('small', '', o.unit));
   }
   return r;
 }
@@ -45,7 +53,7 @@ function sensTools() {
 }
 function bindTable() {
   const box = el('div', 'binds'), note = el('p', 'note', 'Click a slot, then press any key, mouse button or wheel direction. Esc cancels, Backspace clears.');
-  for (const a of ACTIONS) { const r = el('div', 'row'); r.append(el('span', '', a.label)); const p = el('div', 'pair'); for (const i of [0, 1]) { const b = el('button', 'key', keyName(settings.binds[a.id][i])); b.setAttribute('aria-label', `${a.label}, slot ${i + 1}: ${b.textContent}`); b.onclick = () => { if (capture) return; b.textContent = 'Press…'; b.classList.add('on'); setTimeout(() => { capture = { id: a.id, i, note }; }, 0); }; p.append(b); } r.append(p); box.append(r); }
+  for (const a of ACTIONS) { const r = el('div', 'row set'); r.append(el('span', '', a.label)); const p = el('div', 'control'); for (const i of [0, 1]) { const b = el('button', 'key', keyName(settings.binds[a.id][i])); b.setAttribute('aria-label', `${a.label}, slot ${i + 1}: ${b.textContent}`); b.onclick = () => { if (capture) return; b.textContent = 'Press…'; b.classList.add('on'); setTimeout(() => { capture = { id: a.id, i, note }; }, 0); }; p.append(b); } r.append(p); box.append(r); }
   const rs = el('button', '', 'Reset keybinds'); rs.onclick = () => { resetBinds(); drawSettings(); }; box.append(note, rs); return box;
 }
 function crossPreview() { const b = el('div', 'preview'), c = $('cross').cloneNode(true); c.removeAttribute('id'); c.hidden = false; c.style.opacity = 1; const sync = () => { if (!c.isConnected) return; c.style.cssText = $('cross').style.cssText; c.style.opacity = 1; c.className = $('cross').className; c.style.setProperty('--g', settings.crossGap + 'px'); requestAnimationFrame(sync); }; requestAnimationFrame(sync); b.append(c); return b; }
@@ -56,12 +64,17 @@ addEventListener('keydown', e => { if (!capture) return; e.preventDefault(); e.s
 addEventListener('mousedown', e => { if (!capture) return; e.preventDefault(); e.stopImmediatePropagation(); finish('Mouse' + e.button); }, true);
 addEventListener('wheel', e => { if (!capture) return; e.preventDefault(); finish(e.deltaY > 0 ? 'WheelDown' : 'WheelUp'); }, { capture: true, passive: false });
 addEventListener('contextmenu', e => { if (!$('settings').hidden) e.preventDefault(); });
-function drawSettings() {
-  const top = $('settings-body').scrollTop;
-  $('tabs').replaceChildren(...Object.keys(TABS).map(t => { const b = el('button', t === tab ? 'on' : '', t); b.onclick = () => { tab = t; drawSettings(); $('settings-body').scrollTop = 0; }; return b; }));
-  $('settings-body').replaceChildren(...TABS[tab].filter(o => !o.when || o.when(settings)).map(o => o.custom ? o.custom() : row(o, drawSettings))); $('settings-body').scrollTop = top;
+function drawSettings(focus, dir = 0) {
+  const top = $('settings-body').scrollTop, names = Object.keys(TABS);
+  $('tabs').replaceChildren(...names.map(t => { const b = el('button', t === tab ? 'on' : ''); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab); const i = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); i.setAttribute('viewBox', '0 0 24 24'); i.setAttribute('aria-hidden', 'true'); p.setAttribute('d', TABS[t][0]); i.append(p); b.append(i, el('span', '', t)); b.onclick = () => showTab(t); return b; }));
+  $('settings-body').replaceChildren(...TABS[tab][1].filter(o => !o.when || o.when(settings)).map(o => o.custom ? o.custom() : row(o, drawSettings))); $('settings-body').scrollTop = top;
+  if (typeof focus === 'string') $('settings-body').querySelector(`[data-focus="${focus}${dir}"]`)?.focus();
 }
-export function openSettings() { $('settings').hidden = false; drawSettings(); }
+function showTab(t) { tab = t; drawSettings(); $('settings-body').scrollTop = 0; $('about-name').textContent = t; $('about-text').textContent = 'Point at a setting to see what it does. Changes apply straight away.'; }
+$('tab-prev').onclick = () => turnTab(-1); $('tab-next').onclick = () => turnTab(1);
+function turnTab(d) { const n = Object.keys(TABS); showTab(n[(n.indexOf(tab) + d + n.length) % n.length]); }
+addEventListener('keydown', e => { if ($('settings').hidden || capture) return; if (e.code === 'Escape') { e.preventDefault(); return closeSettings(); } if (/INPUT|SELECT/.test(document.activeElement?.tagName) && document.activeElement.type === 'number') return; if (e.code === 'KeyQ' || e.code === 'KeyE') { e.preventDefault(); turnTab(e.code === 'KeyQ' ? -1 : 1); } });
+export function openSettings() { $('settings').hidden = false; showTab(tab); }
 export function closeSettings() { capture = null; $('settings').hidden = true; }
 $('settings-close').onclick = closeSettings;
 let sure = 0;
@@ -101,7 +114,7 @@ export function drawLobby(l, me, send) {
   $('start').hidden = !host; $('start').disabled = l.playing; $('wait').hidden = host; $('wait').textContent = 'Waiting for the host to start the match.';
 }
 function drawMap(c, m) {
-  const g = c.getContext('2d'), k = c.width / 66; g.fillStyle = '#10212b'; g.fillRect(0, 0, c.width, c.height);
+  const g = c.getContext('2d'), k = Math.min(c.width / (m.bounds[0] * 2 + 3), c.height / (m.bounds[1] * 2 + 3)); g.fillStyle = '#10212b'; g.fillRect(0, 0, c.width, c.height);
   for (const s of m.solids.filter(s => !s.clip && s.y0 < 4).sort((a, b) => a.y1 - b.y1)) { const v = Math.max(0, Math.min(1, (s.y1 + 3) / 9)); g.fillStyle = `hsl(196 24% ${16 + v * 52}%)`; g.fillRect(c.width / 2 + s.x0 * k, c.height / 2 + s.z0 * k, (s.x1 - s.x0) * k, (s.z1 - s.z0) * k); }
-  m.spawns.forEach((l, t) => { g.fillStyle = t ? '#f2785c' : '#2fb8a6'; for (const [x, , z] of l) { g.beginPath(); g.arc(c.width / 2 + x * k, c.height / 2 + z * k, 3.5, 0, 7); g.fill(); } });
+  m.spawns.forEach((l, t) => { g.fillStyle = t ? '#f0923e' : '#2fb8a6'; for (const [x, , z] of l) { g.beginPath(); g.arc(c.width / 2 + x * k, c.height / 2 + z * k, 3.5, 0, 7); g.fill(); } });
 }

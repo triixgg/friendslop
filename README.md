@@ -1,7 +1,7 @@
 # friendslop
 
 A fast arena FPS for private lobbies, 1v1 up to 4v4, that runs in the browser. Friends open a link and play.
-The maps, characters, sounds and most weapons are generated in code. Weapon model files are credited below.
+The maps, sounds and most weapons are generated in code. Model files are credited below.
 
 ## Run it
 
@@ -30,6 +30,10 @@ Serve it over HTTPS when it isn't localhost. Browsers limit the invite-copy butt
 - You can bend your path in the air, but you can't gain speed there.
 - Hold **jump and forward** into a ledge to mantle.
 
+## Maps
+
+Saltmarket is the big one, for 3v3 and 4v4. The others suit smaller teams. If a computer struggles, set **Map detail** to Low in the video settings.
+
 ## Health and damage
 
 - 250 health. Automatic primaries take about a second of body shots to kill; most headshots do about 1.5x.
@@ -51,13 +55,17 @@ Serve it over HTTPS when it isn't localhost. Browsers limit the invite-copy butt
 | Gun stats | `shared/weapons.js` |
 | Gun model files | `client/gunmodels.js` |
 | Movement feel | `MOVE` in `shared/sim.js` |
-| Maps | `shared/maps.js` |
+| Maps | `shared/maps.js` (layout), `client/dressing.js` (detail), `client/surfaces.js` (textures) |
+| Player model and poses | `client/character.js`, `scripts/prepare-runner.js` |
+| Sounds | `client/synth.js`; `node scripts/sound-reel.js out.wav` renders a preview |
+| In-match display | `client/hud.js`, `client/style.css` |
 | Lobby options | `shared/rules.js` |
 | Default keybinds and settings | `client/settings.js` |
 
 ## Credits
 
-- Wasp: ["Mp5"](https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608) by [Long Nguyễn](https://sketchfab.com/LongNguyen89), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Realigned, relit, and shown without its front sight when an optic is fitted; the file itself is unmodified.
+- Wasp: ["Mp5"](https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608) by [Long Nguyễn](https://sketchfab.com/LongNguyen89), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Realigned, relit, and shown without its iron sights when an optic is fitted; the file itself is unmodified.
+- Players: ["Player model"](https://sketchfab.com/3d-models/player-model-da670d71c2dc4b3387fa67a7c53c1665) by [Just8](https://sketchfab.com/Just8), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Recoloured per team with the red removed, HQ logo added, simplified, and skinned to a skeleton by `scripts/prepare-runner.js`.
 
 ## How the netcode works
 

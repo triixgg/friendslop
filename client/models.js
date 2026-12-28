@@ -1,15 +1,15 @@
 import * as THREE from 'three';
 import { gunModel } from './gunmodels.js';
-import { buildGun, buildOptic, OPTIC_HEIGHT } from './arsenal.js';
+import { buildGun, buildOptic, OPTIC_HEIGHT, OPTIC_SIZE } from './arsenal.js';
 
 export const SIGHTS = [['iron', 'Iron sights'], ['holo', 'Holo'], ['dot', 'Red dot']];
 /** kind: 'iron', 'holo' or 'dot'. The sniper always uses its scope. Guns point down -z, grip near the origin. */
 export function gun(id, kind = 'iron', lite = false) {
   if (id === 2) kind = 'iron';
-  const g = gunModel(id, kind !== 'iron') ?? buildGun(id, kind === 'iron', lite);
+  const g = gunModel(id, kind !== 'iron', lite) ?? buildGun(id, kind === 'iron', lite);
   if (kind !== 'iron') {
-    const [top, f, k] = g.userData.rail, o = buildOptic(kind), y = top + OPTIC_HEIGHT[kind] * k;
-    o.scale.setScalar(k); o.position.set(0, y, -f); g.add(o); g.userData.sight = y; if (id < 5) g.userData.aimZ = f - .245; // every optic sits the same distance from the eye
+    const [top, f, size] = g.userData.rail, k = size * OPTIC_SIZE, o = buildOptic(kind), y = top + OPTIC_HEIGHT[kind] * k;
+    o.scale.setScalar(k); o.position.set(0, y, -f); g.add(o); g.userData.sight = y; g.userData.aimMark = o.userData.mark; if (id < 5) g.userData.aimZ = f - .245; // every optic sits the same distance from the eye
   }
   g.userData.kind = kind; return g;
 }

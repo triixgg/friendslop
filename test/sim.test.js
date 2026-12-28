@@ -99,7 +99,7 @@ for (const m of Object.values(MAPS)) test(`${m.name}: spawns are clear, connecte
     const s = make(...all[n % all.length]); let yaw = rnd() * 6;
     for (let i = 0; i < 40; i++) {
       yaw += rnd() * 2 - 1; run(s, B.FWD | B.SPRINT | (rnd() < 0.6 ? B.JUMP : 0) | (rnd() < 0.3 ? B.CROUCH : 0), 0.4, ctx(m.solids), null, yaw);
-      assert.ok(s.y > -3 && s.y < 12 && Math.abs(s.x) < 31 && Math.abs(s.z) < 23, `escaped to ${s.x},${s.y},${s.z}`);
+      assert.ok(s.y > -3 && s.y < 12 && Math.abs(s.x) < m.bounds[0] + 1 && Math.abs(s.z) < m.bounds[1] + 1, `escaped to ${s.x},${s.y},${s.z}`);
     }
   }
 });

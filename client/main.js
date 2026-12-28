@@ -6,9 +6,10 @@ import { input, lock, unlock, startFree, edgeTurn, goFullscreen } from './input.
 import { onSettings, save, settings } from './settings.js';
 import { closeSettings, drawLoadout, drawLobby, openSettings } from './menus.js';
 import { sfx, wake } from './audio.js';
+import { loadRunner } from './character.js';
 import { loadGunModels } from './gunmodels.js';
 
-loadGunModels();
+loadGunModels(); loadRunner();
 const canvas = $('view'), net = new Net(), hud = new Hud();
 let renderer = null, game = null, me = null, lobby = null, screen = 'home', leaving = false;
 try {

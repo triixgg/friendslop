@@ -4,12 +4,13 @@ import { Kit, STEEL, BLACK, OLIVE, TAN, WOOD, SILVER, BRASS, VOID, RED, GLASS } 
 
 /** Notch-and-post irons whose tops meet at height y. base: height of the gun under each. */
 function irons(k, y, rear, front, rb, fb) {
-  k.box(rear - .009, rear + .009, rb - .002, rb + .007, .034, BLACK);
-  for (const x of [-.0135, .0135]) k.plate([[rear - .009, rb + .004], [rear + .009, rb + .004], [rear + .004, y + .001], [rear - .004, y + .001]], .0052, BLACK, { x, bevel: .001 });
-  k.box(front - .01, front + .01, fb - .002, fb + .007, .026, BLACK); k.plate([[front - .007, fb + .005], [front + .007, fb + .005], [front + .002, y - .002], [front - .002, y - .002]], .0034, BLACK, { bevel: .0006 });
+  k.box(rear - .009, rear + .009, rb - .002, rb + .006, .029, BLACK);
+  for (const x of [-.0115, .0115]) k.plate([[rear - .009, rb + .004], [rear + .009, rb + .004], [rear + .004, y + .001], [rear - .004, y + .001]], .004, BLACK, { x, bevel: .001 });
+  k.box(front - .01, front + .01, fb - .002, fb + .006, .022, BLACK); k.plate([[front - .007, fb + .005], [front + .007, fb + .005], [front + .002, y - .002], [front - .002, y - .002]], .0034, BLACK, { bevel: .0006 });
   k.box(front - .0028, front - .0021, y - .007, y - .003, .0028, BRASS, { bevel: .0002 });
-  for (const x of [-1, 1]) k.plate([[front - .008, fb + .004], [front + .008, fb + .004], [front + .004, y + .004], [front - .004, y + .004]], .0028, BLACK, { x: x * .0125, bevel: .0008 });
-  return y;
+  for (const x of [-1, 1]) k.plate([[front - .008, fb + .004], [front + .008, fb + .004], [front + .004, y + .004], [front - .004, y + .004]], .0028, BLACK, { x: x * .0105, bevel: .0006 });
+  k.pin(.0052, .008, rear, rb + .008, BLACK, .018, 14); k.pin(.0036, .0094, rear, rb + .008, STEEL, .018, 8); // windage knob
+  k.screw(front, fb + .0035, .026, .0022); return y;
 }
 const G = [];
 // Kestrel: rifle with a slotted wedge handguard and an open strut stock
@@ -82,34 +83,69 @@ G[6] = { top: .06, muzzle: .325, aimZ: -.36, rail: [.062, .0, .74], build(k, iro
   for (const x of [-.0088, .0088]) k.box(-.034, -.022, .054, .0705, .0072, BLACK, { x, bevel: .001 }); k.box(.29, .306, .056, .0695, .0036, RED, { bevel: .0008 }); return .0715; } };
 
 // ---- Optics. Origin is the centre of the glass, which always sits at the exact centre of the screen when aiming.
+// Walls stay thin and the solid parts sit under the glass, so the target is never hidden.
 const circle = (r, hole) => { const s = new THREE.Shape(); s.absarc(0, 0, r, 0, Math.PI * 2); if (hole) { const h = new THREE.Path(); h.absarc(0, 0, hole, 0, Math.PI * 2, true); s.holes.push(h); } return s; };
-// Window outline, grown outward by t for the rim. Clipped top corners, square feet.
-const lens = t => [[-.034 - t, -.024 - t], [-.036 - t, .017 + t * .4], [-.028 - t * .4, .025 + t], [.028 + t * .4, .025 + t], [.036 + t, .017 + t * .4], [.034 + t, -.024 - t]];
-export const OPTIC_HEIGHT = { holo: .036, dot: .034 };        // glass centre above the rail: as low as each body allows
+/** Rounded window outline: half width, bottom, top, corner radius (bottom corners are tighter). */
+function pane(w, lo, hi, r) {
+  const pts = []; for (const [cx, cy, q, from] of [[w - r, hi - r, r, 0], [-w + r, hi - r, r, 1], [-w + r * .45, lo + r * .45, r * .45, 2], [w - r * .45, lo + r * .45, r * .45, 3]]) for (let i = 0; i <= 7; i++) { const a = (from + i / 7) * Math.PI / 2; pts.push([cx + Math.cos(a) * q, cy + Math.sin(a) * q]); }
+  return pts;
+}
+const hood = (t, k = 0) => pane(.0345 + t, -.025 - t, .025 + t, .011 + t * .8 + k);  // centred on the origin, so the ring is too
+const hex = (k, x, y, f, r = .0026) => { k.tube(r, f - .0012, f + .001, y, STEEL, { x, seg: 12 }); k.tube(r * .5, f - .0016, f, y, VOID, { x, seg: 6 }); };
+const side = (k, f, y, x, r = .0028) => { const s = Math.sign(x); k.pin(r, .0016, f, y, STEEL, x, 14); k.pin(r * .52, .0018, f, y, VOID, x + s * .0003, 6); };
+/** A cap with finger grooves, along x ('x') or y ('y'). */
+function knob(k, axis, r, len, f, y, x, color = BLACK) {
+  const n = 16; if (axis === 'x') { k.pin(r, len, f, y, color, x, 24); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; k.pin(r * .09, len * .82, f + Math.cos(a) * r, y + Math.sin(a) * r, STEEL, x, 5); } const o = x + Math.sign(x) * (len / 2); k.pin(r * .72, .0012, f, y, STEEL, o, 20); k.box(f - r * .55, f + r * .55, y - r * .07, y + r * .07, .0024, VOID, { x: o, bevel: .0001, wear: 0 }); }
+  else { k.post(r, y, y + len, f, color, x, 24); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; k.post(r * .09, y + len * .1, y + len * .9, f + Math.cos(a) * r, STEEL, x + Math.sin(a) * r, 5); } k.post(r * .72, y + len, y + len + .0006, f, STEEL, x, 20); k.box(f - r * .55, f + r * .55, y + len, y + len + .0009, r * .14, VOID, { x, bevel: .0001, wear: 0 }); }
+}
+export const OPTIC_SIZE = .84, OPTIC_HEIGHT = { holo: .0352, dot: .0332 };       // glass centre above the rail, before scaling: low enough that the base clamps round it
 const OPTICS = {
-  // Thin, shallow rim around a big window. Everything solid sits under the glass, flat on the rail.
+  // Holographic: a rolled protective hood over square glass, on a flat body with a battery tube and rear buttons.
   holo(k) {
-    k.face(Kit.shape(lens(.0026), [lens(0)]), -.007, .009, BLACK, .0006); k.box(-.004, .011, .0268, .0282, .044, STEEL, { bevel: .0004 });
-    k.plate([[-.03, -.036], [.036, -.036], [.036, -.0315], [.028, -.0262], [-.022, -.0262], [-.03, -.03]], .058, BLACK, { bevel: .0018 });
-    for (const x of [-.017, .017]) k.box(-.0306, -.0296, -.0338, -.0312, .009, STEEL, { x, bevel: .0003 }); k.box(-.0308, -.0298, -.0332, -.0318, .006, BRASS, { bevel: .0002 });
-    k.pin(.0036, .062, .016, -.0315, STEEL, 0, 10); k.grooves(-.012, .006, -.034, -.0285, .0586, 4); k.box(-.024, .03, -.041, -.0355, .026, STEEL, { bevel: .001 });
+    k.face(Kit.shape(hood(.0034), [hood(.0008)]), -.012, .016, BLACK, .0007, 0); k.face(Kit.shape(hood(.0042), [hood(.0014)]), .0135, .0175, BLACK, .0006, 0); // hood with a front lip
+    k.face(Kit.shape(hood(.0012), [hood(-.0004)]), -.006, -.003, STEEL, .0003, 0); k.face(Kit.shape(hood(.0012), [hood(-.0004)]), .006, .009, STEEL, .0003, 0); // glass seats
+    for (const x of [-1, 1]) { k.plate([[-.0125, -.028], [.0165, -.028], [.0155, -.004], [.009, .003], [-.006, .003], [-.0115, -.004]], .0022, BLACK, { x: x * .0388, bevel: .0007 }); side(k, -.0065, -.0155, x * .0402); side(k, .0105, -.0155, x * .0402); side(k, .002, -.003, x * .0402, .0022); }
+    k.plate([[-.036, -.0385], [.034, -.0385], [.0345, -.031], [.03, -.0272], [-.0225, -.0272], [-.036, -.0305]], .0605, BLACK, { bevel: .0016 }); k.box(-.0215, .0245, -.0292, -.0264, .066, BLACK, { bevel: .0009 });
+    for (const x of [-.0125, .0125]) { k.tube(.0043, -.0378, -.0355, -.0343, STEEL, { x, seg: 20 }); k.tube(.0035, -.0385, -.0365, -.0343, BLACK, { x, seg: 20, r1: .0039 }); k.box(-.0389, -.0384, -.0346, -.034, .0036, SILVER, { x, bevel: .00005, wear: 0 }); if (x > 0) k.box(-.0389, -.0384, -.0361, -.0325, .0006, SILVER, { x, bevel: .00005, wear: 0 }); }
+    for (const x of [-.0262, .0262]) hex(k, x, -.0343, -.0362, .0021);
+    k.pin(.0066, .0585, .0275, -.0335, BLACK, 0, 24); knob(k, 'x', .0071, .0062, .0275, -.0335, -.0322); k.pin(.0071, .003, .0275, -.0335, STEEL, .0302, 20);
+    k.box(-.028, .032, -.0435, -.0378, .0265, STEEL, { bevel: .001 }); for (const x of [-1, 1]) k.plate([[-.026, -.0385], [.03, -.0385], [.028, -.0455], [-.024, -.0455]], .0032, BLACK, { x: x * .0142, bevel: .0008 }); knob(k, 'x', .0046, .005, -.012, -.0415, .0185); k.plate([[.004, -.0395], [.026, -.0405], [.027, -.0435], [.004, -.0445]], .0026, STEEL, { x: .0172, bevel: .0008 }); side(k, .0225, -.042, .0188, .002);
   },
-  // Slim open ring on a low saddle.
+  // Red dot: a sealed tube with capped adjusters, a brightness dial and a coated front lens.
   dot(k) {
-    k.face(circle(.0252, .0228), -.008, .012, BLACK, .0006); k.face(circle(.0262, .0238), -.0085, -.005, STEEL, .0005);
-    k.plate([[-.022, -.034], [.026, -.034], [.026, -.029], [.018, -.0238], [-.014, -.0238], [-.022, -.028]], .036, BLACK, { bevel: .0016 });
-    k.pin(.0052, .008, .002, -.004, BLACK, .0275, 14); k.pin(.0038, .0095, .002, -.004, BRASS, .0275, 6); k.pin(.0032, .04, .012, -.0295, STEEL, 0, 8); k.box(-.018, .022, -.039, -.0335, .025, STEEL, { bevel: .001 });
+    const T = (r, h, a, b, c = BLACK) => k.face(circle(r, h), a, b, c, .0004, 0);
+    T(.0238, .0214, -.017, .02); T(.0256, .0218, -.0205, -.0145); T(.0258, .0218, .0165, .0245); T(.0245, .0212, -.0185, -.0165, STEEL); T(.0246, .0211, .0205, .0225, STEEL);
+    for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; k.tube(.0008, -.0198, -.0152, Math.sin(a) * .0257, STEEL, { x: Math.cos(a) * .0257, seg: 5 }); }
+    k.plate([[-.008, .0205], [.0095, .0205], [.0075, .0255], [-.006, .0255]], .014, BLACK, { bevel: .001 }); knob(k, 'y', .0052, .0042, .0008, .025, 0); k.box(-.0065, .0085, -.007, .007, .007, BLACK, { x: .0245, bevel: .001 }); knob(k, 'x', .0052, .0042, .001, 0, .0298);
+    k.box(-.008, .009, -.008, .008, .007, BLACK, { x: -.0245, bevel: .001 }); knob(k, 'x', .0078, .0066, .0005, 0, -.031);
+    for (let i = 0; i < 7; i++) { const a = i * .5 + .1; k.pin(.0006, .0004, .0005 + Math.cos(a) * .0063, Math.sin(a) * .0063, SILVER, -.0346, 6); }
+    k.plate([[-.0165, -.0205], [.0195, -.0205], [.0215, -.0285], [.024, -.035], [-.021, -.035], [-.0185, -.0285]], .0235, BLACK, { bevel: .0016, holes: [[[-.0065, -.0252], [.0095, -.0252], [.0115, -.0315], [-.0085, -.0315]]] });
+    k.box(-.0225, .0255, -.0405, -.034, .0275, STEEL, { bevel: .001 }); for (const x of [-1, 1]) k.plate([[-.021, -.0355], [.024, -.0355], [.0225, -.043], [-.0195, -.043]], .003, BLACK, { x: x * .0146, bevel: .0008 }); for (const f of [-.011, .014]) { side(k, f, -.0385, .0164, .003); side(k, f, -.0385, -.0164, .003); }
   },
 };
-const panes = { holo: () => new THREE.ShapeGeometry(Kit.shape(lens(0))), dot: () => new THREE.CircleGeometry(.0228, 28) };
-const tint = new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: .02, depthWrite: false, side: THREE.DoubleSide });
+const panes = { holo: () => new THREE.ShapeGeometry(Kit.shape(hood(.0002))), dot: () => new THREE.CircleGeometry(.0214, 40) };
+/** Coated glass: nearly invisible in the middle, colour gathering at the rim, one soft streak of reflected sky. */
+function coating(kind) {
+  const n = 256, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), rim = kind === 'dot' ? ['214,92,60', '70,130,190'] : ['88,150,190', '150,96,170'];
+  const r = g.createRadialGradient(n / 2, n / 2, n * .3, n / 2, n / 2, n * .56); r.addColorStop(0, `rgba(${rim[0]},0)`); r.addColorStop(.75, `rgba(${rim[0]},.12)`); r.addColorStop(1, `rgba(${rim[1]},.34)`); g.fillStyle = r; g.fillRect(0, 0, n, n);
+  const l = g.createLinearGradient(0, 0, n * .7, n * .6); l.addColorStop(.06, 'rgba(235,246,255,0)'); l.addColorStop(.14, 'rgba(235,246,255,.13)'); l.addColorStop(.2, 'rgba(235,246,255,.05)'); l.addColorStop(.25, 'rgba(235,246,255,.09)'); l.addColorStop(.31, 'rgba(235,246,255,0)'); g.fillStyle = l; g.fillRect(0, 0, n, n);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+}
+/** The glowing mark, drawn on the glass itself so it is always in the middle of it. */
+const RINGS = {}; function ring(kind) {
+  if (RINGS[kind]) return RINGS[kind]; const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.translate(128, 128); g.strokeStyle = g.fillStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 7; g.lineWidth = 6.5; const dot = q => { g.beginPath(); g.arc(0, 0, q, 0, 7); g.fill(); };
+  if (kind === 'holo') { g.beginPath(); g.arc(0, 0, 88, 0, 7); g.stroke(); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(88, 0); g.lineTo(114, 0); g.stroke(); } dot(6.5); } else dot(26);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = true; t.anisotropy = 4; return RINGS[kind] = t;
+}
+function mark(kind) { const m = new THREE.Mesh(new THREE.PlaneGeometry(kind === 'holo' ? .036 : .0105, kind === 'holo' ? .036 : .0105), new THREE.MeshBasicMaterial({ map: ring(kind), transparent: true, opacity: 0, depthWrite: false, depthTest: false, toneMapped: false })); m.renderOrder = 5; return m; }
+function glass(kind) { const g = panes[kind](), p = g.attributes.position, uv = g.attributes.uv; g.computeBoundingBox(); const { min, max } = g.boundingBox; for (let i = 0; i < p.count; i++) uv.setXY(i, (p.getX(i) - min.x) / (max.x - min.x), (p.getY(i) - min.y) / (max.y - min.y)); return new THREE.Mesh(g, coating(kind)); }
 
 const cache = new Map(), once = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
 export function buildGun(id, iron, lite = false) {
-  const d = G[id], c = once(id + (iron ? 'i' : '') + (lite ? 'l' : ''), () => { const k = new Kit(lite), sight = d.build(k, iron); return { mesh: k.mesh(), sight }; }), g = new THREE.Group();
+  const d = G[id], c = once(id + (iron ? 'i' : '') + (lite ? 'l' : ''), () => { const k = new Kit(lite), sight = d.build(k, iron); return { mesh: k.mesh(lite), sight }; }), g = new THREE.Group();
   g.add(c.mesh.clone()); Object.assign(g.userData, { sight: c.sight, muzzle: -d.muzzle, aimZ: d.aimZ, rail: d.rail, bore: id === 5 ? .032 : id === 6 ? .038 : .03 }); return g;
 }
 export function buildOptic(kind) {
-  const c = once(kind, () => { const k = new Kit(); OPTICS[kind](k); return { mesh: k.mesh(), pane: new THREE.Mesh(panes[kind](), tint) }; }), g = new THREE.Group();
-  g.add(c.mesh.clone(), c.pane.clone()); return g;
+  const c = once(kind, () => { const k = new Kit(); OPTICS[kind](k); return { mesh: k.mesh(), pane: glass(kind), mark: mark(kind) }; }), g = new THREE.Group();
+  const m = c.mark.clone(); m.material = m.material.clone(); g.add(c.mesh.clone(), c.pane.clone(), m); g.userData.mark = m; return g;
 }

@@ -1,7 +1,7 @@
 // A small modelling kit for detailed guns and optics, drawn in code.
 // Coordinates: f = forward (towards the muzzle), y = up, x = right, in metres. Everything merges into one mesh.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const STEEL = 0x44474b, BLACK = 0x292a2c, OLIVE = 0x454a3a, TAN = 0x796b52, WOOD = 0x6b3d22, SILVER = 0x8b8f93, BRASS = 0xb0853c, VOID = 0x050607, RED = 0x8e2f26, GLASS = 0x2b5563;
 
@@ -15,8 +15,9 @@ function wornTexture() {
   const im = g.getImageData(0, 0, n, n), d = im.data; for (let i = 0; i < d.length; i += 4) { const v = (r() - .5) * 52; d[i] += v; d[i + 1] += v; d[i + 2] += v; } g.putImageData(im, 0, 0);
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-let material = null;
-const metal = () => material ??= new THREE.MeshPhongMaterial({ vertexColors: true, map: wornTexture(), specular: 0x5a5c60, shininess: 26 });
+let tex = null; const mats = {};
+/** In your hands: real metal that reflects the surroundings. In other players' hands: a cheap version. */
+const metal = lite => { tex ??= wornTexture(); return mats[lite] ??= lite ? new THREE.MeshLambertMaterial({ vertexColors: true, map: tex }) : new THREE.MeshStandardMaterial({ vertexColors: true, map: tex, bumpMap: tex, bumpScale: .6, roughness: .52, metalness: .55, envMapIntensity: .42 }); };
 
 export class Kit {
   /** lite: the version seen in other players' hands. Same shape without the tiny details. */
@@ -45,8 +46,8 @@ export class Kit {
   }
   /** Face-on shape given a depth from f0 to f1. Keep the bevel under half the thinnest wall, or holes fill in. */
   face(shape, f0, f1, color, bevel = .002, wear) {
-    const d = f1 - f0, b = Math.min(bevel, d * .4), g = new THREE.ExtrudeGeometry(shape, { depth: d - b * 2, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1, curveSegments: 20 });
-    return this.add(g.translate(0, 0, b - f1), color, wear);
+    const d = f1 - f0, b = Math.min(bevel, d * .4), g = new THREE.ExtrudeGeometry(shape, { depth: d - b * 2, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: 1, curveSegments: 28 });
+    return this.add(toCreasedNormals(g.translate(0, 0, b - f1), .5), color, wear);
   }
   box(f0, f1, y0, y1, w, color, o) { return this.plate([[f0, y0], [f1, y0], [f1, y1], [f0, y1]], w, color, { bevel: .002, ...o }); }
   /** Cylinder along the barrel. r1 is the radius at the front. */
@@ -68,5 +69,5 @@ export class Kit {
     this.plate([[f - .04, y], [f + .034, y], [f + .034, y - .03], [f + .02, y - .044], [f - .03, y - .044], [f - .044, y - .03]], .012, BLACK, { bevel: .0015, holes: [[[f - .036, y - .003], [f - .038, y - .028], [f - .027, y - .039], [f + .017, y - .039], [f + .029, y - .027], [f + .029, y - .003]]] });
     return this.plate([[f - .006, y], [f + .003, y], [f + .002, y - .014], [f + .009, y - .029], [f + .004, y - .03], [f - .005, y - .018]], .006, STEEL, { bevel: .001 });
   }
-  mesh() { const g = mergeGeometries(this.parts); g.computeBoundingSphere(); this.parts = null; return new THREE.Mesh(g, metal()); }
+  mesh(lite = false) { const g = mergeGeometries(this.parts); g.computeBoundingSphere(); this.parts = null; return new THREE.Mesh(g, metal(lite)); }
 }

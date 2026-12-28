@@ -23,7 +23,7 @@
     <p id="solo-note" hidden>Test version: just you and bots, in this page. Needs a keyboard and mouse.</p>
     <button id="create" class="main">Create a private lobby</button>
     <button class="open-settings link">Settings and keybinds</button>
-    <small class="credits"><a href="https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608" target="_blank" rel="noopener">Mp5</a> model by <a href="https://sketchfab.com/LongNguyen89" target="_blank" rel="noopener">Long Nguyễn</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, realigned and relit.</small>
+    <small class="credits"><a href="https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608" target="_blank" rel="noopener">Mp5</a> model by <a href="https://sketchfab.com/LongNguyen89" target="_blank" rel="noopener">Long Nguyễn</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, realigned and relit. <a href="https://sketchfab.com/3d-models/player-model-da670d71c2dc4b3387fa67a7c53c1665" target="_blank" rel="noopener">Player model</a> by <a href="https://sketchfab.com/Just8" target="_blank" rel="noopener">Just8</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, recoloured, simplified and rigged.</small>
   </div>
 </main>
 
@@ -40,10 +40,16 @@
   <div id="scope" hidden></div>
   <div id="cross"><i></i><i></i><i></i><i></i><b></b></div><div id="dot"></div><div id="hitmark"><i></i><i></i></div>
   <div id="hurts"></div><div id="nums"></div>
-  <div id="score"><b id="s0">0</b><div><span id="time"></span><small id="goal"></small></div><b id="s1">0</b></div>
+  <div id="compass" aria-hidden="true"><div id="rose"></div></div>
+  <div id="score">
+    <div class="side" id="mine"><i class="crest"></i><div><span><b id="s0">0</b><small id="g0"></small></span><div class="thin"><i id="p0"></i></div></div></div>
+    <div class="mid"><b id="time"></b><div><span id="n0"></span><small id="goal"></small><span id="n1"></span></div></div>
+    <div class="side" id="theirs"><div><span><b id="s1">0</b><small id="g1"></small></span><div class="thin"><i id="p1"></i></div></div><i class="crest"></i></div>
+  </div>
   <div id="feed"></div><div id="net"></div>
-  <div id="vitals"><b id="hp"></b><div class="bar"><i id="hpbar"></i></div></div>
-  <div id="ammo"><span id="gun"></span><div><b id="mag"></b> <small id="cap"></small></div><span id="frag">Frag</span></div>
+  <div id="corner"><div id="mates"></div>
+    <div id="vitals"><span><b id="hp"></b><small id="hpmax"></small></span><div id="hpbar" class="segs"></div><em id="self"></em></div></div>
+  <div id="ammo"><div class="top"><span id="gun"></span><span class="count"><b id="mag"></b><small id="cap"></small></span></div><div id="kit"></div></div>
   <div id="banner"><b id="big"></b><span id="sub"></span></div>
   <div id="death" hidden><b id="killer"></b><span id="respawn"></span></div>
   <div id="board" hidden></div>
@@ -54,9 +60,11 @@
   <p>Loadout changes apply the next time you spawn. The match keeps running while this is open.</p><div id="pause-loadout" class="loadout"></div>
 </div></div>
 
-<div id="settings" class="over" role="dialog" aria-label="Settings" hidden><div class="panel">
-  <header><nav id="tabs"></nav><span class="grow"></span><button id="settings-close" class="main">Done</button></header><div id="settings-body"></div><footer><button id="settings-reset" class="link">Reset everything</button><small>Saved in this browser.</small></footer>
-</div></div>
+<div id="settings" role="dialog" aria-label="Settings" hidden>
+  <header><strong>Settings</strong><button id="tab-prev" aria-label="Previous tab"><kbd>Q</kbd></button><nav id="tabs" role="tablist"></nav><button id="tab-next" aria-label="Next tab"><kbd>E</kbd></button></header>
+  <div class="set-main"><div id="settings-body"></div><aside id="about"><h2 id="about-name"></h2><p id="about-text"></p></aside></div>
+  <footer><button id="settings-reset">Reset everything</button><small>Saved in this browser</small><span class="grow"></span><button id="settings-close" class="main">Done</button></footer>
+</div>
 <div id="toast" role="status" hidden></div>
 </body>
 </html>

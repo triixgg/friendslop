@@ -9,11 +9,11 @@ const CELL = 1;
 export function navGraph(map) {
   if (graphs.has(map.id)) return graphs.get(map.id);
   const nodes = [], cells = new Map(), key = (i, k) => i + ',' + k;
-  for (let i = -32; i <= 32; i++) for (let k = -24; k <= 24; k++) {
+  const [X, Z] = map.bounds.map(v => Math.ceil(v / CELL) + 1); for (let i = -X; i <= X; i++) for (let k = -Z; k <= Z; k++) {
     const x = i * CELL, z = k * CELL, tops = new Set();
     for (const s of map.solids) if (!s.clip && x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1) tops.add(topAt(s, x, z));
     for (const y of tops) {
-      if (y > 4.5 || blocked(map.solids, x, y + 0.02, z, STAND, 0.36)) continue;
+      if (y > 4.7 || blocked(map.solids, x, y + 0.02, z, STAND, 0.36)) continue;
       const n = { id: nodes.length, x, y, z, i, k, out: [] };
       nodes.push(n);
       if (!cells.has(key(i, k))) cells.set(key(i, k), []);

@@ -1,26 +1,47 @@
-import { settings, onSettings } from './settings.js';
+import { keyName, settings, onSettings } from './settings.js';
+import { WEAPONS } from '../shared/weapons.js';
 export const $ = id => document.getElementById(id);
 export function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 const set = (e, v) => { if (e.textContent !== v) e.textContent = v; };
 const clock = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+
+// Small silhouettes, 48 x 24, muzzle to the left
+const ICON = {
+  0: 'M2 9h9V7h4v2h13l2-2h3v2h13v2l-9 1-1 5h-4l-1-4h-3l2 7h-5l-2-7h-8l-1-1H2z', 1: 'M4 9h8V7h2v2h15V7h3v2h4v5h9v2h-9l-3-1-1 5h-4l1-5h-4l-3 7h-4l2-7h-6l-2-1H4z', 2: 'M1 10h17V8h-2V5h15v3h-3v2h7l11 1v6l-10-2h-4l-2 4h-3l1-4h-8l-1-2H1z', 3: 'M2 9h27l3 1 14 3v5l-13-3-2 3h-3l1-3h-7l-1-1H9v-2H2z',
+  4: 'M1 9h10V7h20v2h4l11 1v5h-9l-1 4h-4l1-4h-3v6h-9v-6H9v-2H1zM8 13l-3 8H3l3-8z', 5: 'M11 7h25v5h-2l2 9h-7l-2-7h-4l-1 2h-3l1-3h-9z', 6: 'M7 8h16l2-2h9l3 4 3 10h-6l-3-6h-6l-1 2h-3l1-3H7z',
+  melee: 'M9 19 26 6l9-2-4 8-18 11zM8 17l5 6-3 1-4-5z', frag: 'M20 7V4h9v2h5l2 5h-2l-1-3h-2a9 9 0 1 1-11 0z',
+};
+const icon = d => { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), p = document.createElementNS(n, 'path'); s.setAttribute('viewBox', '0 0 48 24'); p.setAttribute('d', d); s.append(p); return s; };
+/** A health bar cut into blocks of 25. */
+function segments(e, hp, max) { const n = Math.max(4, Math.min(16, Math.round(max / 25))); if (e.children.length !== n) e.replaceChildren(...Array.from({ length: n }, () => { const b = el('i'); b.append(el('b')); return b; })); const k = Math.max(0, hp / max) * n; for (let i = 0; i < n; i++) { const w = Math.max(0, Math.min(1, k - i)).toFixed(2); if (e.children[i].v !== w) { e.children[i].v = w; e.children[i].firstChild.style.transform = `scaleX(${w})`; } } }
 
 export class Hud {
   constructor() {
     this.fpsN = 0; this.fpsT = 0; this.fps = 0; this.tracked = new Map();
     onSettings(s => { const c = $('cross').style; c.setProperty('--c', s.crossColor); $('dot').style.background = s.reticle; $('dot').style.setProperty('--r', s.reticle); c.setProperty('--l', s.crossSize + 'px'); c.setProperty('--w', s.crossWidth + 'px'); c.setProperty('--o', s.crossOutline ? '0 0 0 1px rgba(0,0,0,.65)' : 'none'); $('cross').classList.toggle('dot', s.crossDot); });
   }
+  /** Teammates over your own health, refreshed a few times a second. */
+  mates(v, t) {
+    const list = (v.state?.players ?? []).filter(p => p.team === t && p.id !== v.meId), box = $('mates'), key = list.map(p => p.id + p.name).join();
+    if (box.key !== key) { box.key = key; box.replaceChildren(...(list.length ? [el('h4', '', t ? 'Orange team' : 'Teal team')] : []), ...list.map(p => { const r = el('div', 'mate'), i = el('i', 'crest'), w = el('div'); w.append(el('div', 'segs'), el('span', '', p.name)); r.append(i, w); return r; })); $('mates').dataset.team = t; }
+    list.forEach((p, i) => { const r = box.querySelectorAll('.mate')[i], e = v.seen?.get(p.id), hp = p.alive ? e?.hp ?? v.max : 0; r.classList.toggle('dead', !p.alive); segments(r.querySelector('.segs'), hp, v.max); });
+  }
+  kit(s) {
+    const box = $('kit'), key = [s.w0, s.w1, JSON.stringify(settings.binds)].join(); if (box.key !== key) { box.key = key; const k = (...ids) => ids.map(a => settings.binds[a]?.find(Boolean)).find(Boolean); box.replaceChildren(...[[ICON.melee, k('melee')], [ICON[s.w0], k('primary', 'slot1', 'weapon1')], [ICON[s.w1], k('secondary', 'slot2', 'weapon2')], [ICON.frag, k('nade', 'grenade', 'frag')]].map(([d, c]) => { const i = el('div'); i.append(icon(d), el('small', '', c ? keyName(c) : '')); return i; })); }
+    [...box.children].forEach((e, i) => { e.className = i === s.slot + 1 ? 'on' : i === 3 && !s.nades ? 'out' : ''; });
+  }
   reset() { this.tracked.clear(); for (const id of ['feed', 'nums', 'hurts']) $(id).replaceChildren(); $('death').hidden = true; $('board').hidden = true; }
   frame(v) {
     const { s, w, state } = v;
     this.fpsN++; this.fpsT += v.dt; if (this.fpsT > .5) { this.fps = Math.round(this.fpsN / this.fpsT); this.fpsN = this.fpsT = 0; }
     $('net').hidden = !settings.showFps; set($('net'), `${this.fps} fps · ${Math.round(v.rtt)} ms`);
-    $('vitals').hidden = $('ammo').hidden = !v.alive; $('scope').hidden = !v.scoped;
-    set($('hp'), String(v.hp)); $('hpbar').style.transform = `scaleX(${Math.max(0, v.hp / v.max)})`; $('vitals').classList.toggle('low', v.hp < v.max * .35);
-    const ammo = s.slot ? s.a1 : s.a0; set($('mag'), String(ammo)); set($('cap'), '/ ' + w.mag); set($('gun'), s.reload ? 'Reloading' : w.name); $('ammo').classList.toggle('low', ammo <= w.mag * .25); $('frag').style.opacity = s.nades ? 1 : .25;
+    $('vitals').hidden = $('ammo').hidden = !v.alive; if (!$('rose').children.length) for (let d = -360; d <= 720; d += 15) { const m = el('span', d % 45 ? '' : 'big', d % 45 ? String((d + 360) % 360) : ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][((d + 360) % 360) / 45]); m.style.left = d * 3.2 + 'px'; $('rose').append(m); } $('rose').style.transform = `translateX(${-(((-v.yaw * 180 / Math.PI) % 360 + 360) % 360) * 3.2}px)`; $('scope').hidden = !v.scoped;
+    set($('hp'), String(v.hp)); set($('hpmax'), '/ ' + v.max); segments($('hpbar'), v.hp, v.max); set($('self'), v.me?.name ?? ''); $('vitals').classList.toggle('low', v.hp < v.max * .35);
+    const ammo = s.slot ? s.a1 : s.a0; set($('mag'), String(ammo)); set($('cap'), '/ ' + w.mag); set($('gun'), s.reload ? 'Reloading' : w.name); $('ammo').classList.toggle('low', ammo <= w.mag * .25); this.kit(s);
     const c = $('cross'); c.hidden = !v.alive; $('dot').className = settings.sights[w.id] ?? 'iron'; $('dot').style.opacity = v.alive && !w.scope && s.ads > .6 ? (s.ads - .6) / .4 : 0; c.style.opacity = w.scope ? (v.scoped ? 0 : .5) : 1 - s.ads; c.style.setProperty('--g', settings.crossGap + (settings.crossSpread ? Math.min(90, v.spreadPx) : 0) + 'px');
     if (!state) return;
-    const t = v.me?.team ?? 0; set($('s0'), String(state.score[t])); set($('s1'), String(state.score[1 - t])); $('score').dataset.team = t; set($('time'), v.left != null ? clock(v.left) : '');
-    set($('goal'), v.rules.mode === 'tdm' ? `First to ${v.rules.killGoal}` : `Round ${state.round} · first to ${v.rules.roundGoal}`);
+    const t = v.me?.team ?? 0; set($('s0'), String(state.score[t])); set($('s1'), String(state.score[1 - t])); $('mine').dataset.team = t; $('theirs').dataset.team = 1 - t; const goal = v.rules.mode === 'tdm' ? v.rules.killGoal : v.rules.roundGoal; for (const i of [0, 1]) { set($('g' + i), '/' + goal); $('p' + i).style.transform = `scaleX(${Math.min(1, state.score[i ? 1 - t : t] / goal)})`; } if (!this.mateT || performance.now() - this.mateT > 120) { this.mateT = performance.now(); this.mates(v, t); } set($('time'), v.left != null ? clock(v.left) : '');
+    set($('goal'), v.rules.mode === 'tdm' ? 'Team fight' : `Round ${state.round}`); const up = q => String(state.players.filter(p => p.team === q && p.alive).length); set($('n0'), up(t)); set($('n1'), up(1 - t));
     let big = '', sub = '';
     if (state.phase === 'countdown') { big = String(Math.max(1, Math.ceil(v.left / 1000))); sub = 'Get ready'; }
     else if (state.phase === 'roundEnd') big = state.roundWinner < 0 ? 'Round drawn' : state.roundWinner === t ? 'Round won' : 'Round lost';

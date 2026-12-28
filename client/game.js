@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { MAPS } from '../shared/maps.js';
 import { WEAPONS } from '../shared/weapons.js';
 import { B, DT, FIELDS, newState, step, weaponOf, eyeY, shotDirs, spreadOf, stepNade } from '../shared/sim.js';
-import { raycast, rayPlayer } from '../shared/physics.js';
+import { raycast, rayPlayer, topAt } from '../shared/physics.js';
 import { encodeInput, F } from '../shared/protocol.js';
 import { buttons, input, setView, view } from './input.js';
 import { settings } from './settings.js';
 import { buildWorld } from './world.js';
 import { gun } from './models.js';
-import { Character, TEAM_COLORS } from './character.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Arms, Character, TEAM_COLORS } from './character.js';
 import { Effects } from './effects.js';
 import { sfx, setEar } from './audio.js';
 
@@ -17,6 +18,7 @@ const RAD = Math.PI / 180, lerp = (a, b, k) => a + (b - a) * k;
 const angle = (a, b, k) => a + (b - a - Math.PI * 2 * Math.round((b - a) / (Math.PI * 2))) * k;
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
 
+const SOUND = { metal: 'metal', plate: 'metal', container: 'metal', wood: 'wood', crate: 'wood', deck: 'wood', soil: 'soft', plain: 'soft', leaf: 'soft', gravel: 'soft', fabric: 'soft' };
 const CLIMB = .35; // how much of each gun's view climb is used; the picture stays nearly still while firing
 export class Game {
   constructor(renderer, net, hud, me, rules) {
@@ -27,10 +29,9 @@ export class Game {
     this.fx = new Effects(this.scene);
     this.cam = new THREE.PerspectiveCamera(75, 1, 0.05, 700); this.cam.rotation.order = 'YXZ';
     // The gun is drawn in its own scene on top, so it never pokes into walls.
-    this.gunScene = new THREE.Scene(); this.gunCam = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
-    this.gunScene.add(new THREE.HemisphereLight(0xffffff, 0xb09a80, 2.2)); const l = new THREE.DirectionalLight(this.map.sunColor, 2.2); l.position.set(1, 2, 1); this.gunScene.add(l);
+    this.gunScene = new THREE.Scene(); { const p = new THREE.PMREMGenerator(renderer); this.env = p.fromScene(new RoomEnvironment(), .03); this.gunScene.environment = this.env.texture; p.dispose(); } this.gunCam = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
+    this.gunScene.add(new THREE.HemisphereLight(0xffffff, 0xb09a80, 1.5)); const l = new THREE.DirectionalLight(this.map.sunColor, 2.2); l.position.set(1, 2, 1); this.gunScene.add(l);
     this.pivot = new THREE.Group(); this.rig = new THREE.Group(); this.pivot.add(this.rig); this.gunScene.add(this.pivot);
-    this.lag = [0, 0, 0]; this.lagV = [0, 0, 0];               // pitch, yaw, roll of the gun relative to the view
     this.guns = WEAPONS.map(w => { const g = gun(w.id, settings.sights[w.id]); g.visible = false; this.rig.add(g); return g; });
     this.flash = new THREE.Mesh(new THREE.PlaneGeometry(.2, .2), new THREE.MeshBasicMaterial({ map: this.fx.stars.m.material.map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.flash.visible = false; this.rig.add(this.flash);
     this.flare = new THREE.PointLight(0xffa640, 0, 1.6, 1.4); this.rig.add(this.flare); // each shot lights the inside of the sight
@@ -39,10 +40,10 @@ export class Game {
     this.s = newState(); this.prev = { x: 0, y: 0, z: 0, h: 1.75 };
     this.seq = 0; this.acc = 0; this.pending = []; this.hist = new Map(); this.outbox = [];
     this.snaps = []; this.chars = new Map(); this.nades = new Map(); this.last = performance.now();
-    this.err = [0, 0, 0]; this.stepOff = 0; this.recPend = 0; this.recPendYaw = 0; this.sinceShot = 9; this.bobT = 0; this.lastYaw = 0; this.lastPitch = 0;
+    this.err = [0, 0, 0]; this.stepOff = 0; this.recPend = 0; this.recPendYaw = 0; this.sinceShot = 9; this.bobT = 0; 
     this.dip = 0; this.stride = 0; this.roll = 0; this.rush = 0; this.eye = [0, 5, 0]; this.fixes = 0; this.killer = null; this.diedAt = 0;
     this.hooks = {
-      fire: s => this.onFire(s), jump: () => sfx.jump(), land: v => { if (v > 3) { sfx.land(); this.dipPend = Math.min(.2, v * .02); } }, slide: () => { this.stride = 0; },
+      fire: s => this.onFire(s), jump: () => sfx.jump(), land: v => { if (v > 3) { sfx.land(null, Math.min(1.3, v / 6)); sfx.step(null, this.floor(this.s), 1.2); this.dipPend = Math.min(.2, v * .02); } }, slide: () => { this.stride = 0; },
       mantle: () => { sfx.mantle(); this.dip = .12; }, reload: () => sfx.reload(), swap: () => sfx.swap(), dry: () => sfx.dry(), melee: () => { sfx.melee(); this.swing = 1; }, nade: () => { sfx.melee(); this.toss = 1; },
     };
     this.resize();
@@ -157,7 +158,7 @@ export class Game {
       this.eye = [lerp(this.prev.x, s.x, k) + this.err[0], lerp(this.prev.y, s.y, k) + h - .14 + this.err[1] + this.stepOff - this.dip, lerp(this.prev.z, s.z, k) + this.err[2]];
       this.roll += ((s.slide ? .018 : 0) - this.roll) * damp(10, dt);
       this.cam.position.set(...this.eye); this.cam.rotation.set(v.pitch, v.yaw, this.roll); if (settings.adsFov || w.scope) zoom = lerp(1, w.zoom, s.ads);
-      if (s.ground && !s.slide && speed > 2) { this.stride += speed * dt; this.bobT += dt * speed * 1.35; if (this.stride > 2.7) { this.stride = 0; if (s.h > 1.4) sfx.step(); } }
+      if (s.ground && !s.slide && speed > 2) { this.stride += speed * dt; this.bobT += dt * speed * 1.35; if (this.stride > 2.7) { this.stride = 0; if (s.h > 1.4) sfx.step(null, this.floor(s), speed > 6 ? 1 : .7); } }
     } else this.deathCam(dt);
     // The slider is horizontal FOV at 16:9; three wants vertical.
     const half = Math.tan(settings.fov * RAD / 2) * zoom, rush = alive && speed > 9 ? Math.min(4, (speed - 9) * 1.2) : 0; this.rush += (rush - this.rush) * damp(8, dt);
@@ -167,8 +168,13 @@ export class Game {
     this.drawPlayers(dt); this.hud.bars(this.seen, this.cam, this.rules.health, (x, y, z) => this.canSee(x, y, z)); this.drawNades(dt); this.fx.update(dt, this.cam); this.drawGun(dt, alive, w, speed);
     const R = this.renderer; R.autoClear = false; R.clear(); R.render(this.scene, this.cam);
     const scoped = alive && w.scope && s.ads > .85; if (alive && !scoped) { R.clearDepth(); R.render(this.gunScene, this.gunCam); }
-    this.hud.frame({ s, w, hp: this.hp, max: this.rules.health, alive, scoped, shield: this.shield, state: this.state, left: this.state?.left == null ? null : Math.max(0, this.state.left - (now - this.stateAt)), me: this.info.get(this.me), rules: this.rules,
+    this.hud.frame({ yaw: v.yaw, seen: this.seen, meId: this.me, s, w, hp: this.hp, max: this.rules.health, alive, scoped, shield: this.shield, state: this.state, left: this.state?.left == null ? null : Math.max(0, this.state.left - (now - this.stateAt)), me: this.info.get(this.me), rules: this.rules,
       spreadPx: spreadOf(s, w) / (2 * Math.atan(half * 9 / 16)) * innerHeight, rtt: this.net.rtt, diedAt: this.diedAt, dt });
+  }
+  /** What the ground under someone sounds like. */
+  floor({ x, y, z }) {
+    let best = null, top = -9; for (const b of this.map.solids) if (!b.clip && x > b.x0 - .2 && x < b.x1 + .2 && z > b.z0 - .2 && z < b.z1 + .2) { const t = topAt(b, x, z); if (t > top && t < y + .35 && t > y - .6) { top = t; best = b; } }
+    return SOUND[best?.tex] ?? 'stone';
   }
   canSee(x, y, z) { const [a, b, c] = this.eye, d = Math.hypot(x - a, y - b, z - c) || 1; return !raycast(this.map.solids, a, b, c, (x - a) / d, (y - b) / d, (z - c) / d, d); }
   deathCam(dt) {
@@ -184,8 +190,8 @@ export class Game {
       if (!c) { c = new Character(p.name, p.team, p.team === mine); this.scene.add(c.root); this.chars.set(id, c); c.x = e.x; c.z = e.z; c.stride = 0; }
       const alive = !!(e.flags & F.ALIVE); c.root.visible = alive && this.watching !== id; const dx = e.x - c.x, dz = e.z - c.z, moved = Math.hypot(dx, dz), v = moved < 1.5 && dt ? moved / dt : 0; c.x = e.x; c.z = e.z; c.v = lerp(c.v ?? 0, v, damp(15, dt)); if (moved < 1.5 && dt) { c.vx = lerp(c.vx ?? 0, dx / dt, damp(15, dt)); c.vz = lerp(c.vz ?? 0, dz / dt, damp(15, dt)); } if (!alive) continue;
       const ground = !!(e.flags & F.GROUND), slide = !!(e.flags & F.SLIDE);
-      if (ground && !slide && e.h > 1.4) { c.stride += moved; if (c.stride > 2.4) { c.stride = 0; if (c.v > 3) sfx.step([e.x, e.y, e.z]); } }
-      c.update(e, dt, c.v, { ground, slide, shield: !!(e.flags & F.SHIELD), vx: c.vx, vz: c.vz }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .14 - Math.sin(e.yaw) * cp * .9, e.y + e.h - .38 + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .14 - Math.cos(e.yaw) * cp * .9];
+      if (ground && !slide && e.h > 1.4) { c.stride += moved; if (c.stride > 2.4) { c.stride = 0; if (c.v > 3) sfx.step([e.x, e.y, e.z], this.floor(e), c.v > 6 ? 1 : .7); } }
+      c.update(e, dt, c.v, { ground, slide, shield: !!(e.flags & F.SHIELD), far: Math.hypot(e.x - this.eye[0], e.z - this.eye[2]) * (this.cam.fov / 80) > 11, vx: c.vx, vz: c.vz }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .075 - Math.sin(e.yaw) * cp * .9, e.y + e.h - .28 + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .075 - Math.cos(e.yaw) * cp * .9];
     }
     for (const [id, c] of this.chars) if (this.seen && !this.seen.has(id)) { this.scene.remove(c.root); c.dispose(); this.chars.delete(id); }
   }
@@ -194,24 +200,21 @@ export class Game {
     const s = this.s, kind = settings.sights[w.id] ?? 'iron';
     if (!w.scope && this.guns[w.id].userData.kind !== kind) { this.rig.remove(this.guns[w.id]); this.rig.add(this.guns[w.id] = gun(w.id, kind)); }
     const g = this.guns[w.id]; this.guns.forEach(x => { x.visible = x === g; }); if (!alive) return;
-    const a = s.ads * s.ads * (3 - 2 * s.ads), free = 1 - a, dy = input.yaw - this.lastYaw, dp = input.pitch - this.lastPitch; this.lastYaw = input.yaw; this.lastPitch = input.pitch;
-    // From the hip the gun trails your turns a little. Aiming locks it, so the sight always marks where shots go.
-    const L = this.lag, lv = this.lagV, clamp = (x, m) => Math.max(-m, Math.min(m, x)), pull = settings.sway * (1 - a * .45);
-    L[0] = clamp(L[0] - dp * pull, .12); L[1] = clamp(L[1] - dy * pull, .16); L[2] = clamp(L[2] + dy * pull * .7, .22);
-    const strafe = alive ? (s.vx * Math.cos(input.yaw) - s.vz * Math.sin(input.yaw)) * -.006 * settings.sway : 0;
-    for (let left = Math.min(dt, .1); left > 0; left -= .004) { const h = Math.min(left, .004); for (let i = 0; i < 3; i++) { lv[i] += ((i === 2 ? strafe - L[i] : -L[i]) * 230 - lv[i] * 21) * h; L[i] += lv[i] * h; } }
-    this.pivot.rotation.set(L[0] * (1 - a), L[1] * (1 - a), L[2] * (1 - a));
+    // The gun is fixed to the view: turning never moves it. Only running, sliding, landing and reloading do.
+    const a = s.ads * s.ads * (3 - 2 * s.ads), free = 1 - a;
     this.swing = Math.max(0, (this.swing ?? 0) - dt * 3.4); this.toss = Math.max(0, (this.toss ?? 0) - dt * 3.2);
     const bob = settings.bob * free * (s.ground && !s.slide ? Math.min(1, speed / 8) : 0), re = s.reload > 0 ? Math.sin(Math.min(1, (1 - s.reload / w.reload) * 1.02) * Math.PI) : 0, low = (s.sw / w.draw) * .3 + (s.mantle ? .16 : 0) + Math.sin(this.toss * Math.PI) * .25, sw = Math.sin(this.swing * Math.PI);
     if (this.wasReload && !s.reload && !s.sw) sfx.ready(); this.wasReload = s.reload > 0;
     // Sprinting carries the gun muzzle-up; sliding and falling let it settle low. Any shot or aim brings it straight back.
     const busy = this.sinceShot < .45 || s.prev & B.FIRE || s.ads > .02 || s.reload > 0 || s.sw > 0 || this.swing > 0 || this.toss > 0;
     const hurry = !busy && !s.slide && s.h > 1.5 && speed > 6.1 * this.ctx.speed * w.move ? 1 : 0; this.carry = (this.carry ?? 0) + (hurry - (this.carry ?? 0)) * damp(busy ? 34 : 9, dt);
-    this.glide = (this.glide ?? 0) + ((s.slide ? 1 : 0) - (this.glide ?? 0)) * damp(9, dt); this.lift = (this.lift ?? 0) + ((s.ground ? 0 : clamp(-s.vy * .011, .07)) - (this.lift ?? 0)) * damp(9, dt);
+    this.glide = (this.glide ?? 0) + ((s.slide ? 1 : 0) - (this.glide ?? 0)) * damp(9, dt); this.lift = (this.lift ?? 0) + ((s.ground ? 0 : Math.max(-.07, Math.min(.07, -s.vy * .011))) - (this.lift ?? 0)) * damp(9, dt);
     const up = this.carry * this.carry * (3 - 2 * this.carry) * free, gl = this.glide * free;
     this.rig.position.set(up * .06 + gl * .03 + lerp(.19, 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16, lerp(-.2, -g.userData.sight, a) - Math.abs(Math.cos(this.bobT)) * .014 * bob - low - re * .1 - this.dip * .45 * free + this.lift * free - up * .07 - gl * .055, lerp(-.56, g.userData.aimZ ?? -.42, a) - sw * .2 + up * .1);
     this.rig.rotation.set(-re * .5 - low * 1.2 + up * .95 + this.lift * 1.2 * free, sw * .7 + up * .3, gl * .1 + up * .12 + re * .5);
+    const mine = this.info.get(this.me)?.team ?? 0; if (this.arms?.team !== mine) { if (this.arms) { this.pivot.remove(this.arms.root); this.arms.dispose(); } this.arms = new Arms(mine); this.pivot.add(this.arms.root); } this.arms.update(this.rig, g, w.id, re);
+    if (g.userData.aimMark) { g.userData.aimMark.material.color.set(settings.reticle); g.userData.aimMark.material.opacity = Math.max(0, (a - .35) / .65); }
     this.flash.visible = this.flashT > 0 && s.ads < .5; this.flash.position.set(0, g.userData.bore, g.userData.muzzle - .03); this.flash.rotation.z = s.shots * 2.3; this.flare.position.set(0, g.userData.sight * .8, -.24); this.flare.intensity = this.flashT > 0 ? .5 : 0; this.flashT = Math.max(0, (this.flashT ?? 0) - dt);
   }
-  dispose() { for (const c of this.chars.values()) c.dispose(); this.world.dispose(); this.fx.dispose(); this.nadeGeo.dispose(); this.nadeMat.dispose(); this.flash.geometry.dispose(); this.flash.material.dispose(); input.recoil = input.recoilYaw = 0; }
+  dispose() { for (const c of this.chars.values()) c.dispose(); this.world.dispose(); this.fx.dispose(); this.nadeGeo.dispose(); this.nadeMat.dispose(); this.env.dispose(); this.arms?.dispose(); this.flash.geometry.dispose(); this.flash.material.dispose(); input.recoil = input.recoilYaw = 0; }
 }
