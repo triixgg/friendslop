@@ -61,6 +61,37 @@ function fillWrists(geos, names, rest, len, s) {
   }
 }
 
+/** The file moves all four fingers as one slab. This finds each finger in the mesh and gives it three joints of its own, so hands can really close on things.
+    Returns, per side, the fingers in order across the hand: where each starts (in the hand's own space) and how long its three parts are. */
+const PARTS = [.48, .29, .23];
+function addFingers(geos, names, rest, j) {
+  const g = geos[0], P = g.attributes.position, I = g.attributes.skinIndex, W = g.attributes.skinWeight, ix = g.index.array, all = {}, v = V();
+  for (const [s, side] of SIDES) {
+    const O = j['knuckle' + s], along = j['tip' + s].clone().sub(O).normalize(), face = V(-side, 0, -.12).addScaledVector(along, side * along.x + .12 * along.z).normalize(), across = V().crossVectors(along, face), own = new RegExp('^(hand|fingers|tips).*' + s + '$'), pts = new Map(), same = new Map(), up = new Map();
+    for (let i = 0; i < P.count; i++) { let share = 0, thumb = 0; for (let q = 0; q < 4; q++) { const k = names[I.getComponent(i, q)], w = W.getComponent(i, q); if (own.test(k)) share += w; else if (k === 'thumb' + s) thumb += w; } if (share < .5) continue; v.fromBufferAttribute(P, i).sub(O); const t = v.dot(along); if (t > -.012 && thumb < .1) pts.set(i, { t, x: v.dot(across), at: v.clone().add(O), share }); }
+    // Past the webbing the fingers are four separate tubes
+    const top = i => { while (up.get(i) !== i) i = up.get(i); return i; }, twin = new Map(); for (const [i, o] of pts) if (o.t > .02) { const k = o.at.toArray().map(n => Math.round(n * 3000)).join(); if (!same.has(k)) same.set(k, i); twin.set(i, same.get(k)); up.set(same.get(k), same.get(k)); }
+    for (let i = 0; i < ix.length; i += 3) { const q = [ix[i], ix[i + 1], ix[i + 2]].filter(n => twin.has(n)).map(n => top(twin.get(n))); for (let k = 1; k < q.length; k++) up.set(top(q[k]), top(q[0])); }
+    const tubes = new Map(); for (const i of twin.keys()) { const k = top(twin.get(i)); if (!tubes.has(k)) tubes.set(k, []); tubes.get(k).push(pts.get(i)); }
+    const middle = l => l.reduce((n, o) => n.add(o.at), V()).divideScalar(l.length), back = rest['hand' + s].clone().invert();
+    const list = [...tubes.values()].filter(l => l.length > 40).map(l => {
+      const far = Math.max(...l.map(o => o.t)), a = middle(l.filter(o => o.t < .034)), b = middle(l.filter(o => o.t > far - .008)), d = b.clone().sub(a).normalize(), start = a.clone().addScaledVector(d, -.02), long = b.distanceTo(start) + .003;
+      return { l: new Set(l), start, d, long, x: l.reduce((n, o) => n + o.x, 0) / l.length, len: PARTS.map(k => k * long) };
+    });
+    if (list.length !== 4) throw Error('expected four fingers, found ' + list.length);
+    const thumbX = v.copy(j['thumb' + s]).sub(O).dot(across); list.sort((a, b) => (b.x - a.x) * Math.sign(thumbX)); // index finger first
+    list.forEach((f, n) => { const at = f.start.clone(); f.bone = []; for (let k = 0; k < 3; k++) { const name = 'finger' + n + k + s; f.bone.push(names.length); names.push(name); rest[name] = frame(new THREE.Matrix4(), at, f.d, face); at.addScaledVector(f.d, f.len[k]); } });
+    for (const [i, o] of pts) {
+      const m = new Map(), put = (b, w) => w > 0 && m.set(b, (m.get(b) ?? 0) + w); for (let q = 0; q < 4; q++) if (!own.test(names[I.getComponent(i, q)])) put(I.getComponent(i, q), W.getComponent(i, q));
+      const mine = list.find(f => f.l.has(o)), near = mine ? [[mine, 1]] : list.map(f => [f, 1 / (.002 + v.copy(o.at).sub(f.start).cross(f.d).length()) ** 3]).sort((a, b) => b[1] - a[1]).slice(0, 2), sum = near.reduce((n, a) => n + a[1], 0);
+      for (const [f, k] of near) { const w = o.share * k / sum, u = v.copy(o.at).sub(f.start).dot(f.d), step = (at, soft) => clamp((u - at) / soft / 2 + .5, 0, 1), a = step(.002, .01), b = step(f.len[0], .006), c = step(f.len[0] + f.len[1], .005); put(names.indexOf('hand' + s), w * (1 - a)); put(f.bone[0], w * a * (1 - b)); put(f.bone[1], w * a * b * (1 - c)); put(f.bone[2], w * a * b * c); }
+      const best = [...m].sort((a, b) => b[1] - a[1]).slice(0, 4), t = best.reduce((n, a) => n + a[1], 0); for (let q = 0; q < 4; q++) { I.setComponent(i, q, best[q]?.[0] ?? 0); W.setComponent(i, q, (best[q]?.[1] ?? 0) / t); }
+    }
+    all[s] = list.map(f => ({ at: f.start.clone().applyMatrix4(back), len: f.len }));
+  }
+  return all;
+}
+
 let model = null; // { geometry, materials, rest, len, inverse }
 export async function loadRunner(tries = 4) {
   try {
@@ -76,11 +107,12 @@ export async function loadRunner(tries = 4) {
       roll[s] = Math.atan2(V().crossVectors(a, b).dot(d), a.dot(b)); names.push('wrist' + s); rest['wrist' + s] = frame(new THREE.Matrix4(), j['wrist' + s], d.add(h).normalize(), palm);
     }
     for (const s of ['L', 'R']) fillWrists(meshes.map(o => o.geometry), names, rest, j['elbow' + s].distanceTo(j['wrist' + s]), s);
+    const fingers = addFingers(meshes.map(o => o.geometry), names, rest, j);
     const materials = meshes.map(o => new THREE.MeshLambertMaterial({ map: o.material.map, alphaTest: .4, side: THREE.DoubleSide })); for (const m of materials) m.map.anisotropy = 4;
     const span = (a, b) => j[a].distanceTo(j[b]), local = (k, p) => p.clone().applyMatrix4(rest[k].clone().invert());
-    model = { roll, suits: materials.map(m => m.map), geometry: meshes[0].geometry, far: meshes[1].geometry, materials, names, inverse: names.map(k => rest[k].clone().invert()), torso: j.chest.distanceTo(j.pelvis),
-      thigh: (span('hipR', 'kneeR') + span('hipL', 'kneeL')) / 2, shin: (span('kneeR', 'ankleR') + span('kneeL', 'ankleL')) / 2, upper: span('armR', 'elbowR'), lower: span('elbowR', 'wristR'), ankle: joints.ankleR[1], bone: { finger: span('knuckleL', 'midL'), tip: span(bones.tipsL[0], bones.tipsL[1]), thumb: span(bones.thumbL[0], bones.thumbL[1]) },
-      hip: { R: local('pelvis', j.hipR), L: local('pelvis', j.hipL) }, arm: { R: local('chest', j.armR), L: local('chest', j.armL) }, knuckle: { R: local('handR', j.knuckleR), L: local('handL', j.knuckleL) }, mid: { R: local('fingersR', j.midR), L: local('fingersL', j.midL) }, thumb: { R: local('handR', j.thumbR), L: local('handL', j.thumbL) } };
+    model = { roll, fingers, suits: materials.map(m => m.map), geometry: meshes[0].geometry, far: meshes[1].geometry, materials, names, inverse: names.map(k => rest[k].clone().invert()), torso: j.chest.distanceTo(j.pelvis),
+      thigh: (span('hipR', 'kneeR') + span('hipL', 'kneeL')) / 2, shin: (span('kneeR', 'ankleR') + span('kneeL', 'ankleL')) / 2, upper: span('armR', 'elbowR'), lower: span('elbowR', 'wristR'), ankle: joints.ankleR[1], bone: { finger: span('knuckleL', 'midL'), thumb: span(bones.thumbL[0], bones.thumbL[1]) },
+      hip: { R: local('pelvis', j.hipR), L: local('pelvis', j.hipL) }, arm: { R: local('chest', j.armR), L: local('chest', j.armL) }, knuckle: { R: local('handR', j.knuckleR), L: local('handL', j.knuckleL) }, thumb: { R: local('handR', j.thumbR), L: local('handL', j.thumbL) } };
     materials.forEach((m, i) => { m.team = BAKED[i]; if (TEAM_COLORS[i] !== BAKED[i]) dye(m, i); });
   } catch (e) { console.warn('Could not load the player model', e); if (tries > 1) setTimeout(() => loadRunner(tries - 1), 1500); }
 }
@@ -129,7 +161,7 @@ export class Character {
     NECK.set(this.lx * .35, neckY, neckZ); HIP.set(-this.lx * .5, hipY, neckZ + Math.sin(-pitch) * len);
     this.hold.position.set(this.lx * .35, neckY - .01, neckZ - .02); this.hold.rotation.set(e.pitch, 0, Math.sin(this.phase) * .025 * run);
     this.aim += ((flags.ads ? 1 : 0) - this.aim) * k(14); const up = this.aim, y = lerp(READY[1], GRIP[1], up); this.hold.position.y += y; this.hold.rotation.x -= .1 * (1 - up); this.hold.rotation.y = .1 * (1 - up);
-    this.hold.translateX(lerp(READY[0], GRIP[0], up)).translateZ(lerp(READY[2], GRIP[2], up) + (e.weapon === 3 ? .055 : 0)); // the pump is a long reach
+    this.hold.translateX(lerp(READY[0], GRIP[0], up)).translateZ(lerp(READY[2], GRIP[2], up) + (e.weapon === 3 ? .055 : e.weapon === 4 ? .075 : 0)); // the pump and the machine gun are a long reach
 
     if (e.weapon !== this.weapon) { this.weapon = e.weapon; this.hold.clear(); const g = gun(e.weapon, 'iron', true); this.hold.add(g); this.gun = g; this.grip = null; }
     if (this.mesh) { this.mesh.geometry = flags.far ? model.far : model.geometry; this.pose(e, { run, air, sl, low, dx, dz, reach: reachOut, bounce }); }
@@ -166,27 +198,34 @@ export class Character {
 const POINT = V(), SIDES = [['L', -1], ['R', 1]], GRIP = [.075, -.01, -.2], READY = [.11, -.18, -.19]; // at the shoulder while aiming, otherwise lower across the chest with both elbows bent
 
 /* How a gun is held, in the gun's own space: x right, y up, -z forward.
-   palm: middle of the palm · along: wrist to knuckles · face: where the palm looks · curl: bend at the knuckles, then at the finger joints · thumb: where it points */
-const TRIGGER = { palm: [.028, -.036, .004], along: [-.08, .04, -1], face: [-1, -.05, .05], curl: [1.25, 1.35], thumb: [-.55, -.12, -.85] };
-const AHEAD = [.265, .27, .225, .352, .215];
+   palm: middle of the palm · along: wrist to knuckles · face: where the palm looks · fingers: how far each part of each finger is bent, index finger first · thumb: where it points
+   under: which way the fingers cross beneath the barrel, if not straight on from the hand */
+const TRIGGER = { palm: [.028, -.036, .004], along: [-.08, .04, -1], face: [-1, -.05, .05], thumb: [-.55, -.12, -.85] };
+const AHEAD = [.265, .27, .225, .352, .34];
 const ray = new THREE.Raycaster(), grips = new Map(), FLESH = .0085; // half a finger's thickness
+/** Closes every finger round the barrel: each joint in turn bends until that part of the finger meets the gun. inside(x, y) says whether a point is too close to it. */
+function close(hold, inside) {
+  const along = V(...hold.along), hand = frame(new THREE.Matrix4(), V(...hold.palm).addScaledVector(along, -.045), along, V(...hold.face)), one = V(...hold.under), d = V();
+  const hits = (at, a, len) => { d.copy(one).multiplyScalar(Math.cos(a)).addScaledVector(UP, Math.sin(a)); for (let t = .2; t <= 1; t += .1) if (inside(at.x + d.x * len * t, at.y + d.y * len * t)) return true; return false; };
+  return { ...hold, fingers: model.fingers.L.map(f => { const at = f.at.clone().applyMatrix4(hand); let a = -.1; return f.len.map((len, k) => { const stop = a + [1.7, 1.75, 1.2][k]; while (a > -.3 && hits(at, a, len)) a -= .04; while (a < stop && !hits(at, a + .04, len)) a += .04; const out = a; at.addScaledVector(one, Math.cos(a) * len).addScaledVector(UP, Math.sin(a) * len); return out; }); }) };
+}
+const fist = (a, b, index) => [0, 1, 2, 3].map(n => n || !index ? [a, a + b * .7, a + b * 1.15] : index), BESIDE = [-.12, .04, .22]; // the trigger finger lies along the gun, by the trigger
 /** Works out the free hand's hold by feel: the palm goes flush under the handguard, then every joint bends until it touches the gun. */
 export function gripOf(g, id) {
   // Pistols: the firing hand sits high under the slide, and the free hand closes round the front of it with both thumbs forward.
-  if (id > 4) return { R: { palm: [.021, -.018, .024], along: [-.3, .06, -.95], face: [-.95, -.04, -.3], curl: [1.2, 1.5], thumb: [-.62, .02, -.78] }, L: { palm: [-.031, -.04, -.012], along: [.2, .3, -.93], face: [1, -.04, .2], curl: [1.4, 1.5], thumb: [.16, .24, -.96] } };
+  if (id > 4) return { R: { fingers: fist(1.2, 1.5, BESIDE), palm: [.021, -.018, .024], along: [-.3, .06, -.95], face: [-.95, -.04, -.3], thumb: [-.62, .02, -.78] }, L: { fingers: fist(1.4, 1.5), palm: [-.031, -.04, -.012], along: [.2, .3, -.93], face: [1, -.04, .2], thumb: [.16, .24, -.96] } };
   if (grips.has(id)) return grips.get(id);
   const f = AHEAD[id]; g.updateWorldMatrix(true, true); const m = g.matrixWorld, inv = m.clone().invert(), feel = (o, d) => { ray.set(V(...o).applyMatrix4(m), V(...d).transformDirection(m)); return ray.intersectObject(g, true)[0]?.point.clone().applyMatrix4(inv); };
   let low = 1; for (const x of [-.01, 0, .01]) for (const z of [-.03, 0, .03]) low = Math.min(low, feel([x, -1, -f + z], [0, 1, 0])?.y ?? 1); if (low > .1) low = 0;
   // Outline of the gun where the hand is: how far it sticks out on each side, every 4 mm of height.
   const side = d => Array.from({ length: 40 }, (_, i) => Math.max(...[-.025, 0, .025].map(z => (feel([d, low + .002 + i * .004, -f + z], [-d, 0, 0])?.x ?? -9 * d) * d))), far = side(1), near = side(-1), at = (list, y) => y < low - FLESH * .7 ? -9 : list[Math.max(0, Math.round((y - low - .002) / .004))] ?? -9;
-  const along = V(.74, .02, -.67).normalize(), face = V(.1, 1, .02); face.addScaledVector(along, -face.dot(along)).normalize();
-  const wide = Math.max(...far.slice(0, 6), .012), palm = V(0, low - .017, -f), hand = new THREE.Matrix4(), joint = V();
-  const place = () => { frame(hand, V().copy(palm).addScaledVector(along, -.045), along, face); joint.copy(model.knuckle.L).applyMatrix4(hand); }; place(); const tall = far.filter(v => v > -8).length * .004; palm.x += wide * .8 - clamp((.1 - tall) * .7, 0, .024) - joint.x; place(); // knuckles under the gun, so the fingers curve round its lower edge
-  const dir = a => V().addScaledVector(along, Math.cos(a)).addScaledVector(face, Math.sin(a)), clear = (o, a, len) => { const d = dir(a); for (let t = .25; t <= 1; t += .15) { const y = o.y + d.y * len * t; if (o.x + d.x * len * t < at(far, y) + FLESH) return false; } return true; };
-  const bend = (o, from, to, len) => { let a = from; while (a + .04 < to && clear(o, a + .04, len)) a += .04; return a; };
-  const one = bend(joint, .1, 2.1, model.bone.finger), mid = joint.clone().addScaledVector(dir(one), model.bone.finger), two = bend(mid, one, one + 1.35, model.bone.tip);
+  // The hand comes up from below left, nearly in line with the forearm, and the fingers close round the barrel itself: under it, then up the far side.
+  const along = V(.56, .06, -.83).normalize(), face = V(.12, 1, 0); face.addScaledVector(along, -face.dot(along)).normalize();
+  const wide = Math.max(...far.slice(0, 6), .012), under = V(.93, 0, -.37).normalize(), hand = new THREE.Matrix4(), palm = V(), joint = V(wide + FLESH - model.bone.finger * under.x + .003, low - FLESH - .002, -f);
+  palm.copy(V().copy(joint).sub(V().copy(model.knuckle.L).applyMatrix4(frame(hand, V(), along, face)))); frame(hand, palm, along, face); palm.addScaledVector(along, .045);
   const root = V().copy(model.thumb.L).applyMatrix4(hand), rest = V(0, .3, -.95).normalize(), end = Math.max(at(near, root.y + .02), at(near, root.y + .01), .01) + FLESH; rest.x = clamp((-end - root.x) / model.bone.thumb, -.8, .8);
-  const hold = { R: TRIGGER, L: { palm: palm.toArray(), along: along.toArray(), face: face.toArray(), curl: [one, two - one], thumb: rest.normalize().toArray() } }; grips.set(id, hold); return hold;
+  const inside = (x, y) => y > low - FLESH && x < Math.max(at(far, y), at(far, y + .004), at(far, y - .004)) + FLESH;
+  const hold = { R: { ...TRIGGER, fingers: fist(1.25, 1.35, BESIDE) }, L: close({ palm: palm.toArray(), along: along.toArray(), face: face.toArray(), under: under.toArray(), thumb: rest.normalize().toArray() }, inside) }; grips.set(id, hold); return hold;
 }
 const LONG = V();
 const put = (bones, k, at, along, front) => frame(bones[k].matrix, at, along, front);
@@ -198,27 +237,29 @@ export function setArm(bones, s, from, h, g, pole, long = 1) {
   // Turn from the elbow's roll to the hand's, a third at a time.
   X.copy(PALM).addScaledVector(D2, -PALM.dot(D2)).normalize(); let turn = Math.atan2(Y.crossVectors(H2.addScaledVector(D2, -H2.dot(D2)).normalize(), X).dot(D2), H2.dot(X)) - model.roll[s]; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); for (let i = 1; i <= TWISTS; i++) put(bones, 'twist' + i + s, MID, D2, T1.copy(H2).applyAxisAngle(D2, turn * i / TWISTS)).scale(LONG);
   put(bones, 'wrist' + s, END, T1.copy(D2).add(HAND).normalize(), PALM); const hand = put(bones, 'hand' + s, END, HAND, PALM), bend = (out, front, a) => { const c = Math.cos(a), q = Math.sin(a); out.copy(HAND).multiplyScalar(c).addScaledVector(PALM, q); front.copy(PALM).multiplyScalar(c).addScaledVector(HAND, -q); };
-  bend(D1, H1, g.curl[0]); const f = put(bones, 'fingers' + s, MID.copy(model.knuckle[s]).applyMatrix4(hand), D1, H1); bend(D1, H1, g.curl[0] + g.curl[1]); put(bones, 'tips' + s, MID.copy(model.mid[s]).applyMatrix4(f), D1, H1);
+  if (g.under) { HAND.set(...g.under).transformDirection(h); PALM.set(0, 1, 0).transformDirection(h); } // fingers that close round the barrel, whichever way the hand points
+  model.fingers[s].forEach((f, n) => { const a = g.fingers[n]; MID.copy(f.at).applyMatrix4(hand); for (let k = 0; k < 3; k++) { bend(D1, H1, a[k]); put(bones, 'finger' + n + k + s, MID, D1, H1); MID.addScaledVector(D1, f.len[k]); } });
   put(bones, 'thumb' + s, MID.copy(model.thumb[s]).applyMatrix4(hand), D1.set(...g.thumb).transformDirection(h), PALM);
 }
 
+const FOREARM = { L: [.43, .3, -.85], R: [-.3, .42, -.86] }; // elbow to wrist, as you see it
 /** Your own arms in first person: the same model with everything but the arms left out. */
 export class Arms {
   constructor(team) { this.team = team; this.root = new THREE.Group(); this.reload = 0; }
   dress() {
-    const { geometry: g, names, inverse } = model, arm = names.map(k => /^(upper|lower|twist|wrist|hand|fingers|tips|thumb)/.test(k)), strongest = i => { let out = 0; for (let q = 0; q < 4; q++) if (!arm[g.attributes.skinIndex.getComponent(i, q)]) out += g.attributes.skinWeight.getComponent(i, q); return out < .001; }, idx = [];
+    const { geometry: g, names, inverse } = model, arm = names.map(k => /^(upper|lower|twist|wrist|hand|finger|tips|thumb)/.test(k)), strongest = i => { let out = 0; for (let q = 0; q < 4; q++) if (!arm[g.attributes.skinIndex.getComponent(i, q)]) out += g.attributes.skinWeight.getComponent(i, q); return out < .001; }, idx = [];
     for (let i = 0; i < g.index.count; i += 3) { const t = [0, 1, 2].map(k => g.index.getX(i + k)); if (t.every(strongest)) idx.push(...t); }
     this.geometry = new THREE.BufferGeometry(); for (const k in g.attributes) this.geometry.setAttribute(k, g.attributes[k]); this.geometry.setIndex(idx); this.material = new THREE.MeshStandardMaterial({ map: model.materials[this.team].map, color: 0xc8c8c8, roughness: .85, metalness: 0, envMapIntensity: .3, side: THREE.DoubleSide });
     this.bones = {}; const list = names.map((k, i) => { const b = this.bones[k] = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrix.copy(inverse[i]).invert(); this.root.add(b); return b; });
     this.mesh = new THREE.SkinnedMesh(this.geometry, this.material); this.mesh.frustumCulled = false; this.mesh.bind(this.skeleton = new THREE.Skeleton(list, inverse), new THREE.Matrix4()); this.root.add(this.mesh);
   }
-  /** rig: the group holding the gun. aim: slides the free hand down a little, so fingertips never show in the sight. away: 0 = both hands on the gun, 1 = the free hand is down fetching a magazine. */
-  update(rig, g, id, away, aim = 0) {
+  /** rig: the group holding the gun. away: 0 = both hands on the gun, 1 = the free hand is down fetching a magazine. */
+  update(rig, g, id, away) {
     if (!model) return; if (!this.mesh) this.dress(); if (this.gun !== g) { this.gun = g; this.grip = null; } rig.updateMatrix(); const h = rig.matrix; this.grip ??= gripOf(g, id);
     for (const [s, side] of SIDES) {
-      let k = this.grip[s]; if (side < 0 && id < 5 && aim) k = { ...k, palm: [k.palm[0], k.palm[1] - .024 * aim, k.palm[2]] }; if (side < 0 && away) k = { ...k, palm: [k.palm[0] - .03 * away, k.palm[1] + (-.17 - k.palm[1]) * away, k.palm[2] + (-.04 - k.palm[2]) * away] };
-      // The shoulder sits below the view, but never further from the hand than the arm is long.
-      const palm = END.set(...k.palm).applyMatrix4(h), from = T2.set(side < 0 ? -.2 : .26, -.34, .06).sub(palm), most = (model.upper + model.lower) * .9; if (from.length() > most) from.setLength(most); from.add(palm); setArm(this.bones, s, from, h, k, POLE.set(side * .45, -1, .1));
+      let k = this.grip[s]; if (side < 0 && away) k = { ...k, palm: [k.palm[0] - .03 * away, k.palm[1] + (-.17 - k.palm[1]) * away, k.palm[2] + (-.04 - k.palm[2]) * away] };
+      // Your shoulders are out of sight, so the arm is laid out from the hand back: the forearm keeps close to the line of the hand.
+      const f = D1.set(...FOREARM[s]).normalize(), u = POLE.set(side * -.1, .8, -.6).normalize(), from = T2.set(...k.palm).applyMatrix4(h).addScaledVector(HAND.set(...k.along).transformDirection(h), -.045).addScaledVector(f, -model.lower).addScaledVector(u, -model.upper); setArm(this.bones, s, from, h, k, POLE);
     }
   }
   dispose() { this.skeleton?.dispose(); this.geometry?.dispose(); this.material?.dispose(); }
