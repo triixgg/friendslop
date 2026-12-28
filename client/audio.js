@@ -1,6 +1,7 @@
 // Most sounds are made in code. The hit markers, the pistol shot and the steps on metal are small files in client/assets.
 import { settings } from './settings.js';
 import { modelFile } from './modelfiles.js';
+import { WEAPONS } from '../shared/weapons.js';
 import { SURFACES, footstep, gunshot, handling } from './synth.js';
 let ac = null, noise = null, master = null;
 export function wake() {
@@ -18,7 +19,7 @@ const takes = {};
 function prepare() {
   const jobs = [], add = (key, n, make) => { for (let i = 1; i <= n; i++) jobs.push(() => { const d = make(i), b = ac.createBuffer(1, d.length, ac.sampleRate); b.copyToChannel(d, 0); (takes[key] ??= []).push(b); }); };
   for (const k of SURFACES) add('step-' + k, 5, i => footstep(k, ac.sampleRate, i));
-  for (let w = 0; w < 7; w++) add('gun-' + w, 3, i => gunshot(w, ac.sampleRate, i));
+  for (let w = 0; w < WEAPONS.length; w++) add('gun-' + w, 3, i => gunshot(w, ac.sampleRate, i));
   for (const k of ['out', 'in', 'bolt', 'land', 'boom']) add(k, k === 'boom' ? 2 : 3, i => handling(k, ac.sampleRate, i));
   const next = () => { const t = performance.now(); while (jobs.length && performance.now() - t < 6) jobs.shift()(); if (jobs.length) setTimeout(next, 0); }; next();
 }
@@ -84,7 +85,7 @@ export const sfx = {
   jump: at => play('moves', 0.12, at, g => hiss(g, 700, 0.8, 0.1, 0.7)),
   land: (at, hard = 1) => play('moves', 0.4 * hard, at, g => take(g, 'land', at, { drift: .06 })),
   mantle: () => play('moves', 0.25, null, g => { hiss(g, 600, 1, 0.12, 0.7); hiss(g, 900, 1, 0.1, 0.5, 'bandpass', 0.12); }),
-  reload: at => play('moves', at ? 0.5 : 0.32, at, g => { take(g, 'out', at); take(g, 'in', at, { delay: .62 }); }),
+  reload: (at, quick) => play('moves', at ? 0.5 : 0.32, at, g => { take(g, 'out', at); take(g, 'in', at, { delay: quick ? .24 : .62 }); }),
   ready: () => play('moves', 0.34, null, g => take(g, 'bolt')),
   dry: () => play('moves', 0.3, null, g => hiss(g, 3500, 5, 0.03, 1)),
   swap: () => play('moves', 0.2, null, g => hiss(g, 1900, 2, 0.08, 0.8)),

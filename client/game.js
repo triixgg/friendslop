@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MAPS } from '../shared/maps.js';
 import { NADE, WEAPONS } from '../shared/weapons.js';
-import { B, DT, FIELDS, newState, step, weaponOf, eyeY, shotDirs, spreadOf, stepNade } from '../shared/sim.js';
+import { B, DT, FIELDS, newState, step, weaponOf, eyeY, quickSwap, reloadTime, shotDirs, spreadOf, stepNade } from '../shared/sim.js';
 import { raycast, rayPlayer, topAt } from '../shared/physics.js';
 import { encodeInput, F } from '../shared/protocol.js';
 import { buttons, input, setView, view } from './input.js';
@@ -54,7 +54,7 @@ export class Game {
     this.dip = 0; this.stride = 0; this.roll = 0; this.rush = 0; this.eye = [0, 5, 0]; this.fixes = 0; this.killer = null; this.diedAt = 0;
     this.hooks = {
       fire: s => this.onFire(s), jump: () => sfx.jump(), land: v => { if (v > 3) { sfx.land(null, Math.min(1.3, v / 6)); sfx.step(null, this.floor(this.s), 1.2); this.dipPend = Math.min(.2, v * .02); } }, slide: () => { this.stride = 0; },
-      mantle: () => { sfx.mantle(); this.dip = .12; }, reload: () => sfx.reload(), swap: () => sfx.swap(), dry: () => sfx.dry(), melee: () => { sfx.melee(); this.swing = 1; }, frag: () => sfx.swap(), pin: () => { sfx.pin(); this.beat = 0; }, nade: () => { sfx.melee(); this.toss = 1; },
+      mantle: () => { sfx.mantle(); this.dip = .12; }, reload: (w, quick) => sfx.reload(null, quick), swap: () => sfx.swap(), dry: () => sfx.dry(), melee: () => { sfx.melee(); this.swing = 1; }, frag: () => sfx.swap(), pin: () => { sfx.pin(); this.beat = 0; }, nade: () => { sfx.melee(); this.toss = 1; },
     };
     this.kneel = 0; this.radar = new Minimap(renderer, this.map, this.scene); this.resize();
   }
@@ -97,7 +97,7 @@ export class Game {
         for (let i = 0; i < e.p.length; i += 3) this.fx.tracer(from, e.p.slice(i, i + 3), 0xffc9a0);
         this.fx.strike(e.p.slice(0, 3), [0, 0, 0], .4, 4);
         this.whizz(e);
-      } else if (e.e === 'reload' && other && at) sfx.reload([at.x, at.y + 1, at.z]);
+      } else if (e.e === 'reload' && other && at) sfx.reload([at.x, at.y + 1, at.z], e.q);
       else if (e.e === 'melee' && other && at) sfx.melee([at.x, at.y + 1, at.z]);
       else if (e.e === 'nade') { const [x, y, z, vx, vy, vz, t] = e.g, mesh = frag(true, false); mesh.scale.setScalar(1.7); this.scene.add(mesh); this.nades.set(e.id, { x, y, z, vx, vy, vz, t, mesh, acc: 0, mine: e.by === this.me }); }
       else if (e.e === 'boom') { const n = this.nades.get(e.id); if (n) { this.scene.remove(n.mesh); this.nades.delete(e.id); } this.fx.boom(e.p); sfx.boom(e.p); }
@@ -262,15 +262,16 @@ export class Game {
     // The gun is fixed to the view: turning never moves it. Only running, sliding, landing and reloading do.
     const a = s.ads * s.ads * (3 - 2 * s.ads), free = 1 - a;
     this.swing = Math.max(0, (this.swing ?? 0) - dt * 3.4); this.toss = Math.max(0, (this.toss ?? 0) - dt * 3.2);
-    const bob = settings.bob * free * (s.ground && !s.slide ? Math.min(1, speed / 8) : 0), re = s.reload > 0 ? Math.sin(Math.min(1, (1 - s.reload / w.reload) * 1.02) * Math.PI) : 0, low = (s.sw / w.draw) * .3 + (s.mantle ? .16 : 0) + this.stow * .6 + Math.sin(this.toss * Math.PI) * .25, sw = Math.sin(this.swing * Math.PI);
-    if (this.wasReload && !s.reload && !s.sw) sfx.ready(); this.wasReload = s.reload > 0;
+    const bob = settings.bob * free * (s.ground && !s.slide ? Math.min(1, speed / 8) : 0), re = s.reload > 0 ? Math.sin(Math.min(1, (1 - s.reload / reloadTime(s, w)) * 1.02) * Math.PI) : 0, low = (s.sw / w.draw) * .3 + (s.mantle ? .16 : 0) + this.stow * .6 + Math.sin(this.toss * Math.PI) * .25, sw = Math.sin(this.swing * Math.PI);
+    if (this.wasReload && !s.reload && !s.sw) { if (this.wasQuick) this.second = !this.second; else sfx.ready(); } this.wasReload = s.reload > 0; const quick = this.wasQuick = s.reload > 0 && quickSwap(s, w);
+    if (g.userData.mags) { const k = !quick ? 0 : Math.max(0, Math.min(1, (1 - s.reload / w.twin) * 2.4 - .7)), at = this.second ? 1 - k : k; g.userData.mags.position.set(-g.userData.apart * at, -Math.sin(k * Math.PI) * .03, 0); } // the pair slides across to put the other magazine in the gun
     // Sprinting carries the gun muzzle-up; sliding and falling let it settle low. Any shot or aim brings it straight back.
     const busy = this.sinceShot < .45 || s.prev & B.FIRE || s.ads > .02 || s.reload > 0 || s.sw > 0 || this.swing > 0 || this.toss > 0;
     const hurry = !busy && !s.slide && s.h > 1.5 && speed > 6.1 * this.ctx.speed * w.move ? 1 : 0; this.carry = (this.carry ?? 0) + (hurry - (this.carry ?? 0)) * damp(busy ? 34 : 9, dt);
     this.glide = (this.glide ?? 0) + ((s.slide ? 1 : 0) - (this.glide ?? 0)) * damp(9, dt); this.lift = (this.lift ?? 0) + ((s.ground ? 0 : Math.max(-.07, Math.min(.07, -s.vy * .011))) - (this.lift ?? 0)) * damp(9, dt);
     const up = this.carry * this.carry * (3 - 2 * this.carry) * free, gl = this.glide * free;
-    this.rig.position.set(up * .05 + gl * .03 + lerp(HIP[0], 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16, -g.userData.sight - (w.id > 4 ? .07 : HIP[1]) * free - Math.abs(Math.cos(this.bobT)) * .014 * bob - low - re * .1 - this.dip * .45 * free + this.lift * free - up * .13 - gl * .03 - (w.scope ? .03 * free : 0), (g.userData.hipZ ??= w.id > 4 ? -.46 : (g.userData.aimZ ?? -.2) + HIP[2]) * free + (g.userData.aimZ ?? -.42) * a - sw * .2 - up * .1 - (w.scope ? .13 * free : 0));
-    this.rig.rotation.set(-re * .5 - low * 1.2 + up * .5 + this.lift * 1.2 * free, sw * .7 + up * .3, gl * .1 + up * .12 + re * .5);
+    this.rig.position.set(up * .05 + gl * .03 + lerp(HIP[0], 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16 + (quick ? re * .03 : 0), -g.userData.sight - (w.slot ? .07 : HIP[1]) * free - Math.abs(Math.cos(this.bobT)) * .014 * bob - low + re * (quick ? .045 : -.1) - this.dip * .45 * free + this.lift * free - up * .13 - gl * .03 - (w.scope ? .03 * free : 0), (g.userData.hipZ ??= w.slot ? -.46 : (g.userData.aimZ ?? -.2) + HIP[2]) * free + (g.userData.aimZ ?? -.42) * a - sw * .2 - up * .1 - (w.scope ? .13 * free : 0));
+    this.rig.rotation.set(-re * (quick ? -.2 : .5) - low * 1.2 + up * .5 + this.lift * 1.2 * free, sw * .7 + up * .3, gl * .1 + up * .12 + re * (quick ? -.85 : .5));
     // Grenade out: held up in front, drawn back beside your head as it cooks, then swung through the throw with the hand empty
     this.frag.visible = !!s.hold && !stowed; this.pull = (this.pull ?? 0) + ((s.cook ? 1 : 0) - (this.pull ?? 0)) * damp(s.cook ? 11 : 20, dt);
     if (this.nadeOut) { const p = this.pull, go = s.hold ? 0 : 1 - (this.toss - .45) / .55, down = s.hold ? s.sw / NADE.draw : 0; this.frag.children[0].visible = !s.cook; this.frag.children[1].visible = !!s.cook; this.rig.position.set(lerp(.1, .155, p) - go * .13 + up * .02, lerp(-.115, -.075, p) - down * .2 - go * .1 + Math.sin(this.bobT) * .006 * bob - this.stow * .5, lerp(-.36, -.33, p) - go * .2); this.rig.rotation.set(lerp(-.1, .3, p) - go * 1.1, lerp(.25, .05, p), lerp(-.12, -.3, p)); }

@@ -82,6 +82,29 @@ G[6] = { top: .06, muzzle: .325, aimZ: -.36, rail: [.062, .0, .74], build(k, iro
   if (!iron) return 0;
   for (const x of [-.0088, .0088]) k.box(-.034, -.022, .054, .0705, .0072, BLACK, { x, bevel: .001 }); k.box(.29, .306, .056, .0695, .0036, RED, { bevel: .0008 }); return .0715; } };
 
+// Shrike: slim fast rifle with a vented eight-sided handguard, a skeleton stock and two magazines clamped side by side
+G[7] = { top: .066, muzzle: .56, aimZ: -.2, rail: [.07, .045, 1], apart: .0285, build(k, iron) {
+  k.plate([[-.115, .004], [-.115, .05], [-.1, .06], [.17, .06], [.185, .05], [.185, .002], [.14, -.018], [.06, -.02], [.035, -.004]], .04, STEEL, { bevel: .005 }); k.rail(-.1, .18, .07);
+  k.plate([[.062, -.014], [.14, -.012], [.148, -.046], [.074, -.05]], .0295, BLACK, { bevel: .003 }); k.grooves(.084, .138, -.044, -.018, .0302, 3, -.004);
+  const vents = [0, 1, 2, 3, 4].map(i => { const f = .212 + i * .041; return [[f, .022], [f + .024, .022], [f + .03, .031], [f + .024, .04], [f, .04], [f - .006, .031]]; });
+  k.plate([[.18, .006], [.18, .058], [.4, .058], [.425, .048], [.425, .018], [.405, .004]], .042, BLACK, { bevel: .009, holes: vents }); k.rail(.19, .4, .066, .018); k.tube(.0135, .2, .42, .031, STEEL, { seg: 14 });
+  k.plate([[.2, -.001], [.385, -.001], [.37, .008], [.21, .008]], .03, STEEL, { bevel: .003 });
+  k.tube(.0088, .42, .5, .031, STEEL, { seg: 18 }); k.tube(.0125, .495, .56, .031, BLACK, { seg: 8, r1: .0135, wear: .5 }); for (const f of [.51, .525, .54]) k.box(f, f + .006, .02, .042, .0285, VOID, { bevel: .0002, wear: 0 }); k.muzzle(.56, .031, .0062); k.box(.43, .446, .018, .046, .021, STEEL, { bevel: .003 });
+  k.grip(BLACK); k.trigger(.052, -.006);
+  k.tube(.0125, -.24, -.11, .036, STEEL, { seg: 16 }); k.plate([[-.2, .05], [-.2, .022], [-.225, .014], [-.262, -.062], [-.292, -.062], [-.292, .052]], .028, BLACK, { bevel: .005, holes: [[[-.232, .036], [-.238, .01], [-.268, -.044], [-.277, -.044], [-.277, .036]]] }); k.box(-.304, -.29, -.068, .056, .034, OLIVE, { bevel: .004 }); k.grooves(-.303, -.291, -.058, .048, .0346, 7);
+  k.box(.045, .125, .03, .05, .0408, VOID, { wear: 0 }); k.box(.052, .12, .033, .047, .0412, SILVER); k.plate([[-.085, .058], [-.05, .058], [-.055, .066], [-.082, .066]], .03, BLACK, { bevel: .002 }); k.pin(.0065, .047, .012, .018, BLACK); k.plate([[.008, .0165], [.03, .0215], [.03, .0245], [.01, .0215]], .046, SILVER, { bevel: .0008 });
+  for (const [f, y] of [[-.095, .03], [.16, .012], [.03, .008], [.17, .044]]) k.screw(f, y, .04); for (const f of [.205, .39]) k.screw(f, .012, .042); k.box(-.07, -.045, .024, .027, .0406, BRASS, { bevel: .0004 });
+  return iron ? irons(k, .104, -.03, .375, .07, .066) : 0; },
+  // The first magazine is in the gun, the second hangs `apart` to its right.
+  mags(k) {
+    for (const x of [0, .0285]) {
+      k.plate([[.074, -.016], [.136, -.016], [.144, -.07], [.164, -.142], [.108, -.158], [.086, -.085]], .022, x ? STEEL : BLACK, { x, bevel: .003 }); k.plate([[.103, -.152], [.168, -.134], [.171, -.144], [.106, -.163]], .0262, BLACK, { x, bevel: .002 });
+      if (!k.lite) for (let i = 0; i < 5; i++) k.plate([[.092 + i * .0052, -.074 - i * .015], [.139 + i * .0052, -.062 - i * .015], [.14 + i * .0052, -.066 - i * .015], [.093 + i * .0052, -.078 - i * .015]], .0232, VOID, { x, bevel: .0003, wear: 0 });
+      if (x) { k.box(.08, .13, -.0165, -.0125, .012, SILVER, { x, bevel: .001 }); for (const f of [.088, .1, .112]) k.box(f, f + .008, -.0128, -.009, .011, BRASS, { x, bevel: .001 }); }
+    }
+    for (const [f, y] of [[.082, -.062], [.098, -.118]]) { k.plate([[f, y], [f + .056, y + .013], [f + .053, y + .025], [f - .002, y + .012]], .056, OLIVE, { x: .01425, bevel: .002 }); k.pin(.004, .0585, f + .026, y + .0125, STEEL, .01425, 10); }
+  } };
+
 // ---- Optics. Origin is the centre of the glass, which always sits at the exact centre of the screen when aiming.
 // Walls stay thin and the solid parts sit under the glass, so the target is never hidden.
 const circle = (r, hole) => { const s = new THREE.Shape(); s.absarc(0, 0, r, 0, Math.PI * 2); if (hole) { const h = new THREE.Path(); h.absarc(0, 0, hole, 0, Math.PI * 2, true); s.holes.push(h); } return s; };
@@ -142,8 +165,8 @@ function glass(kind) { const g = panes[kind](), p = g.attributes.position, uv = 
 
 const cache = new Map(), once = (key, make) => { if (!cache.has(key)) cache.set(key, make()); return cache.get(key); };
 export function buildGun(id, iron, lite = false) {
-  const d = G[id], c = once(id + (iron ? 'i' : '') + (lite ? 'l' : ''), () => { const k = new Kit(lite), sight = d.build(k, iron); return { mesh: k.mesh(lite), sight }; }), g = new THREE.Group();
-  g.add(c.mesh.clone()); Object.assign(g.userData, { sight: c.sight, muzzle: -d.muzzle, aimZ: d.aimZ, rail: d.rail, bore: id === 5 ? .032 : id === 6 ? .038 : .03 }); return g;
+  const d = G[id], c = once(id + (iron ? 'i' : '') + (lite ? 'l' : ''), () => { const k = new Kit(lite), sight = d.build(k, iron), m = d.mags && new Kit(lite); m && d.mags(m); return { mesh: k.mesh(lite), mags: m && m.mesh(lite), sight }; }), g = new THREE.Group();
+  g.add(c.mesh.clone()); if (c.mags) { g.userData.mags = c.mags.clone(); g.userData.apart = d.apart; g.add(g.userData.mags); } Object.assign(g.userData, { sight: c.sight, muzzle: -d.muzzle, aimZ: d.aimZ, rail: d.rail, bore: id === 5 ? .032 : id === 6 ? .038 : .03 }); return g;
 }
 export function buildOptic(kind) {
   const c = once(kind, () => { const k = new Kit(); OPTICS[kind](k); return { mesh: k.mesh(), pane: glass(kind), mark: mark(kind) }; }), g = new THREE.Group();

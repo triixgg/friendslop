@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { gunModel } from './gunmodels.js';
+import { WEAPONS } from '../shared/weapons.js';
 import { wear } from './skin.js';
 import { buildGun, buildOptic, OPTIC_HEIGHT, OPTIC_SIZE } from './arsenal.js';
 
@@ -10,7 +11,7 @@ export function gun(id, kind = 'iron', lite = false, camo = null) {
   const g = gunModel(id, kind !== 'iron', lite) ?? buildGun(id, kind === 'iron', lite); if (camo !== null) wear(g, id, camo);
   if (kind !== 'iron') {
     const [top, f, size] = g.userData.rail, k = size * OPTIC_SIZE[kind], o = buildOptic(kind), y = top + OPTIC_HEIGHT[kind] * k;
-    o.scale.setScalar(k); o.position.set(0, y, -f); g.add(o); g.userData.sight = y; g.userData.aimMark = o.userData.mark; if (id < 5) g.userData.aimZ = f - .245; // every optic sits the same distance from the eye
+    o.scale.setScalar(k); o.position.set(0, y, -f); g.add(o); g.userData.sight = y; g.userData.aimMark = o.userData.mark; if (!WEAPONS[id].slot) g.userData.aimZ = f - .245; // every optic sits the same distance from the eye
   }
   g.userData.kind = kind; g.userData.camo = camo; return g;
 }

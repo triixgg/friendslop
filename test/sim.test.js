@@ -240,3 +240,11 @@ test('grenades: take out, cook while fire is held, throw on release with the fus
   s = fresh(); run(s, [[B.NADE, .1], [0, .3], [B.SWAP, .1]]); assert.deepEqual([s.hold, s.slot], [0, 0]); s = fresh(); run(s, [[B.NADE, .1], [0, .3], [B.SLOT2, .1]]); assert.deepEqual([s.hold, s.slot], [0, 1]);
   s = fresh(); run(s, [[B.NADE, .1], [0, .3], [B.FIRE, .5], [B.FIRE | B.SLOT2, .1]]); assert.ok(s.cook > .5, 'no putting it back once the pin is out'); s.frozen = 1; assert.deepEqual(run(s, [[B.FIRE, .1], [0, .1]]), [], 'a new round takes it back');
 });
+test('the Shrike flips to its second magazine quickly, then has to replace both', () => {
+  const w = WEAPONS.find(w => w.twin), s = make(); spawnState(s, [s.x, s.y, s.z], w.id, 5); let swaps = []; const on = { reload: (_, quick) => swaps.push(quick) };
+  assert.deepEqual([s.a0, s.spare], [30, 30]); run(s, B.FIRE, 30 * 60 / w.rpm + .1, ctx(), on); assert.deepEqual([s.a0, swaps], [0, [true]]);
+  run(s, 0, w.twin); assert.deepEqual([s.a0, s.spare], [30, 0]);
+  run(s, B.FIRE, 30 * 60 / w.rpm + .1, ctx(), on); assert.deepEqual(swaps, [true, false]); run(s, 0, w.twin); assert.equal(s.a0, 0, 'the full reload takes longer'); run(s, 0, w.reload); assert.deepEqual([s.a0, s.spare], [30, 30]);
+  s.a0 = 12; run(s, B.RELOAD, .1); run(s, 0, w.twin); assert.deepEqual([s.a0, s.spare], [30, 12], 'the rounds you left stay in the other magazine');
+  s.slot = 1; s.a1 = 3; run(s, B.RELOAD, .1); run(s, 0, 2); assert.deepEqual([s.a1, s.spare], [WEAPONS[5].mag, 12], 'the pistol leaves them alone');
+});

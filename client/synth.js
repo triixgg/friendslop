@@ -29,6 +29,7 @@ const SHOTS = [
   { crack: .85, blast: [1.3, 6200, 480, .066], body: [1.45, 155, 47, .066], bolt: [[.04, .4, .78], [.082, .32, .66]], tail: [.36, .42, 820], drive: 2.7 },              // Drumlin
   { crack: .75, blast: [.85, 9200, 1050, .032], body: [.75, 265, 98, .03], bolt: [[.028, .4, 1.35], [.054, .3, 1.15]], tail: [.18, .24, 1500], drive: 1.9 },            // Finch
   { crack: 1.25, blast: [1.4, 7000, 420, .084], body: [1.45, 160, 44, .08], bolt: [[.012, .18, 1.1]], tail: [.46, .6, 760], drive: 2.8 },                               // Gavel
+  { crack: .8, blast: [1.02, 8300, 760, .042], body: [.98, 212, 70, .042], bolt: [[.027, .4, 1.14], [.054, .3, .95]], tail: [.24, .28, 1250], drive: 2.15 },             // Shrike
 ];
 export function gunshot(id, sr, seed = 1) {
   const s = SHOTS[id], r = randomiser(seed * 7919 + id * 131 + 1), len = .12 + s.tail[1] * 2.6, out = new Float32Array(Math.floor(len * sr));

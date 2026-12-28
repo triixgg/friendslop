@@ -1,5 +1,6 @@
 // The players you see: one skinned model per team, posed every frame from how they are moving. No canned animations.
 import { GRIPS } from './grips.js';
+import { WEAPONS } from '../shared/weapons.js';
 import * as THREE from 'three';
 import { gun, label } from './models.js';
 import { frag } from './arsenal.js';
@@ -224,7 +225,7 @@ export const fitting = () => ({ model, frame, TRIGGER, trigger: fist(1.25, 1.35,
 export function gripOf(g, id) {
   if (id === 'frag') return FRAG_GRIP;
   // Pistols: the firing hand sits high under the slide, and the free hand closes round the front of it with both thumbs forward.
-  if (id > 4) return { R: { fingers: fist(1.2, 1.5, BESIDE), palm: [.021, -.018, .024], along: [-.3, .06, -.95], face: [-.95, -.04, -.3], thumb: [-.62, .02, -.78] }, L: { fingers: fist(1.4, 1.5), palm: [-.031, -.04, -.012], along: [.2, .3, -.93], face: [1, -.04, .2], thumb: [.16, .24, -.96] } };
+  if (WEAPONS[id].slot) return { R: { fingers: fist(1.2, 1.5, BESIDE), palm: [.021, -.018, .024], along: [-.3, .06, -.95], face: [-.95, -.04, -.3], thumb: [-.62, .02, -.78] }, L: { fingers: fist(1.4, 1.5), palm: [-.031, -.04, -.012], along: [.2, .3, -.93], face: [1, -.04, .2], thumb: [.16, .24, -.96] } };
   return GRIPS[id];
 }
 /** Hands on the bomb, in the bomb's own space (its front is towards you, +z). carry: held by both sides. type: one steadies it, the other works the keypad. */

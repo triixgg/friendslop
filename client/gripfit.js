@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import { fitting, loadRunner } from './character.js';
 import { gun } from './models.js';
+import { WEAPONS } from '../shared/weapons.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0); let model, frame, TRIGGER, trigger;
-const AHEAD = [.265, .27, .225, .352, .34];
+const AHEAD = { 0: .265, 1: .27, 2: .225, 3: .352, 4: .34, 7: .285 }; // how far in front of the trigger hand each gun is held
 const FLESH = .0085, CELL = .004; // half a finger's thickness, and how finely the gun's surface is felt
 /** Feels out the surface of a gun around a point. Gives a function: how far is this place from the gun? Anything beyond 14 mm counts as far away. */
 function surface(g, centre, half) {
@@ -47,5 +48,5 @@ export function fit(g, id) {
 }
 export async function fitAll() {
   await loadRunner(); const round = v => Array.isArray(v) ? v.map(round) : typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, round(x)])) : +v.toFixed(4);
-  return `// How each long gun is held, by weapon number. Made by gripfit.js; do not edit by hand.\nexport const GRIPS = [\n${[0, 1, 2, 3, 4].map(id => '  ' + JSON.stringify(round(fit(gun(id, 'iron'), id))) + ',\n').join('')}];\n`;
+  return `// How each long gun is held, by weapon number. Made by gripfit.js; do not edit by hand.\nexport const GRIPS = {\n${WEAPONS.filter(w => !w.slot).map(({ id }) => `  ${id}: ` + JSON.stringify(round(fit(gun(id, 'iron'), id))) + ',\n').join('')}};\n`;
 }

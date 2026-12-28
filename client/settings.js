@@ -22,8 +22,8 @@ export const DEFAULTS = {
   crossColor: '#ffffff', crossSize: 6, crossGap: 4, crossWidth: 2, crossDot: false, crossOutline: true, crossSpread: true,
   volume: 0.6, gunsMine: 1, gunsFar: 1, stepsMine: 1, stepsFar: 1, blasts: 1, moves: 1, alerts: 1, hurtVolume: 1, killVolume: 0.8, menuVolume: 0.6, hitVolume: 0.8, hitSound: 'tok',
   primary: 1, secondary: 5, reticle: '#ff4a3d', reticleSize: 1,
-  sights: { 0: 'holo', 1: 'dot', 3: 'iron', 4: 'holo', 5: 'iron', 6: 'iron' },
-  skins: { 0: 'crown', 1: 'crown', 2: 'crown', 3: 'crown', 4: 'crown', 5: 'crown', 6: 'crown' },
+  sights: { 0: 'holo', 1: 'dot', 3: 'iron', 4: 'holo', 5: 'iron', 6: 'iron', 7: 'dot' },
+  skins: { 0: 'crown', 1: 'crown', 2: 'crown', 3: 'crown', 4: 'crown', 5: 'crown', 6: 'crown', 7: 'crown' },
 };
 const KEY = 'friendslop.settings.v1';
 const defBinds = () => Object.fromEntries(ACTIONS.map(a => [a.id, [a.def[0] ?? null, a.def[1] ?? null]]));

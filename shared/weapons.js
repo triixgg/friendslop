@@ -1,6 +1,6 @@
 // Every gun stat lives here. Server and client both read this file.
 // dmg: per pellet · rpm · head: headshot multiplier · near/far/min: falloff start, end, floor
-// hip/ads: spread in radians (0.003 is 3 cm at 10 m); moving, jumping and spraying never add to it. The sniper is the exception: true only when scoped in and standing still · kick: [up, side] degrees per shot · zoom: ADS field-of-view multiplier
+// hip/ads: spread in radians (0.003 is 3 cm at 10 m); moving, jumping and spraying never add to it. The sniper is the exception: true only when scoped in and standing still · kick: [up, side] degrees per shot · twin: the gun carries two magazines, and this is the seconds it takes to change from one to the other · zoom: ADS field-of-view multiplier
 export const WEAPONS = [
   { id: 0, name: 'Kestrel', kind: 'Assault rifle', slot: 0, auto: true, dmg: 21, rpm: 660, head: 1.5, mag: 30, reload: 1.9, near: 24, far: 45, min: 0.65,
     hip: 0.003, ads: 0, adsTime: 0.17, zoom: 0.78, move: 1.0, draw: 0.35, kick: [0.52, 0.2], pellets: 1 },
@@ -16,6 +16,8 @@ export const WEAPONS = [
     hip: 0.0025, ads: 0, adsTime: 0.1, zoom: 0.88, move: 1.08, draw: 0.2, kick: [0.8, 0.25], pellets: 1 },
   { id: 6, name: 'Gavel', kind: 'Heavy revolver', slot: 1, auto: false, dmg: 58, rpm: 145, head: 1.75, mag: 6, reload: 2.0, near: 18, far: 40, min: 0.6,
     hip: 0.0025, ads: 0, adsTime: 0.15, zoom: 0.82, move: 1.04, draw: 0.3, kick: [2.2, 0.4], pellets: 1 },
+  { id: 7, name: 'Shrike', kind: 'Twin-mag rifle', slot: 0, auto: true, dmg: 17, rpm: 800, head: 1.5, mag: 30, reload: 2.3, twin: 0.65, near: 32, far: 48, min: 0.55,
+    hip: 0.003, ads: 0, adsTime: 0.15, zoom: 0.8, move: 1.03, draw: 0.32, kick: [0.44, 0.24], pellets: 1 },
 ];
 export const PRIMARIES = WEAPONS.filter(w => w.slot === 0).map(w => w.id);
 export const SECONDARIES = WEAPONS.filter(w => w.slot === 1).map(w => w.id);

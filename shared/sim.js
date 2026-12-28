@@ -19,7 +19,7 @@ export const MOVE = {
 
 // Order here is the wire order of the player's own state.
 export const FIELDS = ['x', 'y', 'z', 'vx', 'vy', 'vz', 'h', 'ground', 'air', 'slide', 'slideCd', 'mantle', 'mx', 'mz', 'prev', 'hop',
-  'alive', 'frozen', 'life', 'slot', 'w0', 'w1', 'a0', 'a1', 'cd', 'reload', 'sw', 'ads', 'shots', 'cool', 'melee', 'nades', 'nadeCd', 'trigger', 'hold', 'cook'];
+  'alive', 'frozen', 'life', 'slot', 'w0', 'w1', 'a0', 'a1', 'cd', 'reload', 'sw', 'ads', 'shots', 'cool', 'melee', 'nades', 'nadeCd', 'trigger', 'hold', 'cook', 'spare'];
 
 export function newState() {
   const s = {};
@@ -29,8 +29,11 @@ export function newState() {
 }
 export function spawnState(s, [x, y, z], w0, w1) {
   const life = (s.life + 1) % 1e6, frozen = s.frozen;
-  Object.assign(s, newState(), { x, y: y + 0.01, z, alive: 1, life, frozen, w0, w1, a0: WEAPONS[w0].mag, a1: WEAPONS[w1].mag, nades: NADE.count });
+  Object.assign(s, newState(), { x, y: y + 0.01, z, alive: 1, life, frozen, w0, w1, a0: WEAPONS[w0].mag, a1: WEAPONS[w1].mag, spare: WEAPONS[w0].twin ? WEAPONS[w0].mag : 0, nades: NADE.count });
 }
+/** Rounds in the second magazine of a gun that carries two; it sits in the first slot. Swapping to it is quick while it is more than half full, otherwise both are replaced. */
+export const quickSwap = (s, w) => !!w.twin && !s.slot && s.spare > w.mag / 2 && s.spare > s.a0;
+export const reloadTime = (s, w) => quickSwap(s, w) ? w.twin : w.reload;
 export const weaponOf = s => WEAPONS[s.slot ? s.w1 : s.w0];
 export const eyeY = s => s.y + s.h - EYE;
 
@@ -245,16 +248,16 @@ function weapons(s, btn, pressed, cmd, on) {
 
   if (s.reload > 0) {
     s.reload -= DT;
-    if (s.reload <= 0) { s.reload = 0; s[ammo] = w.mag; }
+    if (s.reload <= 0) { s.reload = 0; if (quickSwap(s, w)) [s.a0, s.spare] = [s.spare, s.a0]; else { s[ammo] = w.mag; if (w.twin && !s.slot) s.spare = w.mag; } }
   }
   if (pressed & B.MELEE && !s.melee && !s.mantle) { s.melee = MELEE.cd; s.reload = 0; on?.melee?.(cmd); return; }
   if (pressed & B.NADE && !away && s.nades > 0 && !s.nadeCd && !s.mantle) { s.hold = 1; s.reload = s.trigger = s.shots = 0; s.sw = NADE.draw; on?.frag?.(); return; }
   if (busy) return;
 
-  const wantsReload = pressed & B.RELOAD && s[ammo] < w.mag;
+  const wantsReload = pressed & B.RELOAD && (s[ammo] < w.mag || w.twin && !s.slot && s.spare < w.mag);
   if (!s.reload && (wantsReload || (s[ammo] === 0 && s.cd < 0 && btn & B.FIRE))) {
     if (s[ammo] === 0 && !wantsReload) on?.dry?.();
-    s.reload = w.reload; on?.reload?.(w);
+    s.reload = reloadTime(s, w); on?.reload?.(w, quickSwap(s, w));
     return;
   }
   // Semi-auto guns accept a click made slightly early, so fast clicking never drops shots.

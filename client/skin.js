@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { crown, scope } from './brand.js';
 import { settings } from './settings.js';
+import { WEAPONS } from '../shared/weapons.js';
 
 export const SKINS = [['crown', 'Crown'], ['matte', 'Matte black'], ['ice', 'Ice white'], ['none', 'Default']];
 const KINDS = ['none', 'crown', 'matte', 'ice'];                 // by number, as sent to the other players
@@ -14,7 +15,7 @@ const TINT = [new THREE.Color(), new THREE.Color()];
 /** colour: 0xrrggbb. Very dark ones are lifted a little, or the paint would vanish into the black. */
 export function tint(team, colour) { const c = TINT[team].set(colour), top = Math.max(c.r, c.g, c.b), low = .16; if (top < low) c.lerp(new THREE.Color(1, 1, 1), (low - top) / (1 - top)); }
 /** What every gun wears, two bits each: how it travels to the other players. */
-export const skinBits = () => [0, 1, 2, 3, 4, 5, 6].reduce((n, id) => n | wearing(id) << id * 2, 0);
+export const skinBits = () => WEAPONS.reduce((n, { id }) => n | wearing(id) << id * 2, 0);
 export const camoFrom = (bits, id, team) => camoOf((bits ?? 0) >> id * 2 & 3, team);
 // Where the marks go, in metres in the gun's own space: [forward, up, height]. shift and size move and scale the paint underneath.
 const FIT = {
@@ -25,6 +26,7 @@ const FIT = {
   4: { crown: [-.012, .022, .06], scope: [.125, -.086, .078], shift: -.04, size: 1 },
   5: { crown: [.048, .033, .024], scope: [.118, .033, .018], shift: .02, size: .5 },
   6: { crown: [.2, .032, .028], scope: [-.028, .03, .024], shift: .0, size: .55 },
+  7: { crown: [.05, .024, .046], scope: [.118, -.075, .034], shift: 0, size: 1 },
 };
 const L = .8, H = .4, BACK = .3;                                // metres of gun one copy of the paint covers, and how much of it lies behind the grip
 let paint = null, marks = null;

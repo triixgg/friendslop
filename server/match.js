@@ -230,7 +230,7 @@ export class Match {
         this.nades.push(g);
         this.events.push({ e: 'nade', by: p.id, id: g.id, g: [g.x, g.y, g.z, g.vx, g.vy, g.vz, g.t] });
       },
-      reload: () => this.events.push({ e: 'reload', by: p.id }),
+      reload: (w, quick) => this.events.push({ e: 'reload', by: p.id, q: quick ? 1 : 0 }),
     });
   }
 

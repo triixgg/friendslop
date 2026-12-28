@@ -85,7 +85,7 @@ export class Lobby {
   /** skins: the camo on every gun, two bits each. Looks only. */
   setLoadout(m, a, b, skins) {
     if (!PRIMARIES.includes(a) || !SECONDARIES.includes(b)) return;
-    skins = Number.isInteger(skins) ? skins & 0x3fff : 0;
+    skins = Number.isInteger(skins) ? skins & 0xffff : 0;
     if (m.loadout[0] === a && m.loadout[1] === b && m.loadout[2] === skins) return;
     m.loadout = [a, b, skins];
     const p = this.match?.players.get(m.id);
@@ -129,7 +129,7 @@ export class Lobby {
       for (let n = on.length; n > want && bots.length; n--) M.remove(bots.pop().id);
       for (let n = on.length; n < want && joining === null; n++) {
         const used = new Set([...M.players.values()].map(p => p.name));
-        M.add({ id: this.freeId(), name: BOT_NAMES.find(x => !used.has(x)) ?? 'Bot', team, bot: true, loadout: [PRIMARIES[randomInt(PRIMARIES.length)], SECONDARIES[randomInt(SECONDARIES.length)], [0, 0x1555, 0x2aaa, 0x3fff][randomInt(4)]] });
+        M.add({ id: this.freeId(), name: BOT_NAMES.find(x => !used.has(x)) ?? 'Bot', team, bot: true, loadout: [PRIMARIES[randomInt(PRIMARIES.length)], SECONDARIES[randomInt(SECONDARIES.length)], [0, 0x5555, 0xaaaa, 0xffff][randomInt(4)]] });
       }
     }
   }
