@@ -133,3 +133,10 @@ test('being hit changes health and nothing else', () => {
 test('automatic primaries take about a second to kill', () => {
   for (const w of WEAPONS.filter(w => w.auto)) { const t = (Math.ceil(250 / w.dmg) - 1) * 60 / w.rpm; assert.ok(t > 0.9 && t < 1.2, `${w.name} ${t}`); }
 });
+test('hip fire is accurate while sprinting, jumping and spraying', () => {
+  for (const w of WEAPONS.filter(w => w.pellets === 1)) {
+    const s = make(); s.w0 = s.w1 = w.id; s.a0 = s.a1 = 99; let worst = 0;
+    run(s, B.FWD | B.SPRINT | B.JUMP | B.FIRE, 1, ctx(), { fire: f => { worst = Math.max(worst, f.spread); } });
+    assert.ok(worst > 0 && worst <= 0.006, `${w.name} ${worst}`);
+  }
+});

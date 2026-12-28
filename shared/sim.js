@@ -55,11 +55,7 @@ export function shotDirs(w, spread, yaw, pitch, seq) {
   }
   return out;
 }
-export function spreadOf(s, w) {
-  const speed = Math.hypot(s.vx, s.vz);
-  const hip = w.hip * (1 + Math.min(1, speed / 9) * 0.45 + (s.ground ? 0 : 0.35)) * (s.h < 1.4 && s.ground ? 0.8 : 1);
-  return hip + (w.ads - hip) * s.ads + w.bloom * Math.min(s.shots, 8);
-}
+export const spreadOf = (s, w) => w.hip + (w.ads - w.hip) * s.ads;
 
 /**
  * Advance one player by one tick.

@@ -1,0 +1,20 @@
+// Builds dist/: a static, bots-only version that needs no server. Used for quick play-testing.
+import { build } from 'esbuild';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+
+const root = new URL('../', import.meta.url).pathname, out = root + 'dist/';
+await rm(out, { recursive: true, force: true }); await mkdir(out);
+await build({
+  entryPoints: [root + 'client/main.js'], outfile: out + 'game.js', bundle: true, format: 'esm', target: 'es2022', legalComments: 'inline',
+  loader: { '.glb': 'binary' },
+  plugins: [{ name: 'solo', setup(b) {
+    b.onResolve({ filter: /^\.\/net\.js$/ }, a => a.importer.endsWith('main.js') ? { path: root + 'client/net-local.js' } : null);
+    b.onResolve({ filter: /^\.\/modelfiles\.js$/ }, () => ({ path: root + 'client/modelfiles-inline.js' }));
+  } }],
+});
+let html = await readFile(root + 'client/index.html', 'utf8');
+html = html.replace(/<script type="importmap">.*\n/, '').replace(/<link rel="modulepreload".*\n/, '')
+  .replace('<title>friendslop</title>', '<title>friendslop</title>\n<meta name="claude:search" content="A playable first-person arena shooter called friendslop, in a solo version against bots. Pick a map, team size, weapons and match rules, then run, slide, mantle and shoot. Colourful low-poly look in teal and coral. Has full sensitivity, crosshair and keybind settings.">')
+  .replace('src="main.js"', 'src="game.js"').replace('<body>', '<body class="solo">');
+await writeFile(out + 'index.html', html);
+for (const f of ['style.css', 'icon.svg']) await cp(root + 'client/' + f, out + f);

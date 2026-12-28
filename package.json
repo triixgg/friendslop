@@ -7,8 +7,17 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
+    "build:solo": "node scripts/build-solo.js",
     "test": "node --test --test-force-exit test/*.test.js"
   },
-  "engines": { "node": ">=20" },
-  "dependencies": { "three": "^0.188.0", "ws": "^8.23.4" }
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
 }

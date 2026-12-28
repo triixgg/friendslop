@@ -1,8 +1,8 @@
-import { randomInt } from 'node:crypto';
 import { cleanRule, defaultRules } from '../shared/rules.js';
 import { PRIMARIES, SECONDARIES } from '../shared/weapons.js';
 import { Match } from './match.js';
 
+const randomInt = n => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';           // no look-alikes
 const BOT_NAMES = ['Biscuit', 'Tugboat', 'Marmot', 'Pickle', 'Gasket', 'Turnip', 'Waffles', 'Sprocket'];
 export const lobbies = new Map();

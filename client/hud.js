@@ -7,7 +7,7 @@ const clock = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 6
 export class Hud {
   constructor() {
     this.fpsN = 0; this.fpsT = 0; this.fps = 0; this.tracked = new Map();
-    onSettings(s => { const c = $('cross').style; c.setProperty('--c', s.crossColor); $('dot').style.background = s.crossColor; c.setProperty('--l', s.crossSize + 'px'); c.setProperty('--w', s.crossWidth + 'px'); c.setProperty('--o', s.crossOutline ? '0 0 0 1px rgba(0,0,0,.65)' : 'none'); $('cross').classList.toggle('dot', s.crossDot); });
+    onSettings(s => { const c = $('cross').style; c.setProperty('--c', s.crossColor); $('dot').style.background = s.reticle; $('dot').style.setProperty('--r', s.reticle); c.setProperty('--l', s.crossSize + 'px'); c.setProperty('--w', s.crossWidth + 'px'); c.setProperty('--o', s.crossOutline ? '0 0 0 1px rgba(0,0,0,.65)' : 'none'); $('cross').classList.toggle('dot', s.crossDot); });
   }
   reset() { this.tracked.clear(); for (const id of ['feed', 'nums', 'hurts']) $(id).replaceChildren(); $('death').hidden = true; $('board').hidden = true; }
   frame(v) {
@@ -17,7 +17,7 @@ export class Hud {
     $('vitals').hidden = $('ammo').hidden = !v.alive; $('scope').hidden = !v.scoped;
     set($('hp'), String(v.hp)); $('hpbar').style.transform = `scaleX(${Math.max(0, v.hp / v.max)})`; $('vitals').classList.toggle('low', v.hp < v.max * .35);
     const ammo = s.slot ? s.a1 : s.a0; set($('mag'), String(ammo)); set($('cap'), '/ ' + w.mag); set($('gun'), s.reload ? 'Reloading' : w.name); $('ammo').classList.toggle('low', ammo <= w.mag * .25); $('frag').style.opacity = s.nades ? 1 : .25;
-    const c = $('cross'); c.hidden = !v.alive; $('dot').style.opacity = v.alive && !w.scope ? s.ads : 0; c.style.opacity = w.scope ? (v.scoped ? 0 : .5) : 1 - s.ads; c.style.setProperty('--g', settings.crossGap + (settings.crossSpread ? Math.min(90, v.spreadPx) : 0) + 'px');
+    const c = $('cross'); c.hidden = !v.alive; $('dot').className = settings.sights[w.id] ?? 'iron'; $('dot').style.opacity = v.alive && !w.scope && s.ads > .6 ? (s.ads - .6) / .4 : 0; c.style.opacity = w.scope ? (v.scoped ? 0 : .5) : 1 - s.ads; c.style.setProperty('--g', settings.crossGap + (settings.crossSpread ? Math.min(90, v.spreadPx) : 0) + 'px');
     if (!state) return;
     const t = v.me?.team ?? 0; set($('s0'), String(state.score[t])); set($('s1'), String(state.score[1 - t])); $('score').dataset.team = t; set($('time'), v.left != null ? clock(v.left) : '');
     set($('goal'), v.rules.mode === 'tdm' ? `First to ${v.rules.killGoal}` : `Round ${state.round} · first to ${v.rules.roundGoal}`);

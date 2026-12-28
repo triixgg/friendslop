@@ -1,5 +1,6 @@
 import { RULES } from '../shared/rules.js';
 import { WEAPONS, PRIMARIES, SECONDARIES } from '../shared/weapons.js';
+import { SIGHTS } from './models.js';
 import { MAPS } from '../shared/maps.js';
 import { ACTIONS, SCALES, BASE, bind, cm360, keyName, resetAll, resetBinds, save, settings } from './settings.js';
 import { $, el } from './hud.js';
@@ -17,8 +18,8 @@ const TABS = {
     S('dpi', 'Mouse DPI (only for cm/360)', 100, 6400, 50), { custom: sensTools },
   ],
   Keybinds: [P('sprintMode', 'Sprint', [['auto', 'Automatic (key walks)'], ...HT]), P('crouchMode', 'Crouch and slide', HT), P('adsMode', 'Aim down sights', HT), { custom: bindTable }],
-  Crosshair: [{ custom: crossPreview }, { key: 'crossColor', label: 'Colour', color: true }, S('crossSize', 'Length', 0, 30, 1), S('crossGap', 'Gap', 0, 30, 1), S('crossWidth', 'Thickness', 1, 8, 1), T('crossDot', 'Centre dot'), T('crossOutline', 'Outline'), T('crossSpread', 'Open up with weapon spread')],
-  Video: [S('fov', 'Field of view', 70, 125, 1, '°'), T('adsFov', 'Zoom in when aiming'), S('renderScale', 'Render scale', .4, 1.5, .05, '×'), T('shadows', 'Shadows'), T('antialias', 'Antialiasing (after reload)'), S('bob', 'Weapon bob', 0, 1, .05), S('sway', 'Weapon sway (visual only)', 0, 1.5, .05), T('dmgNumbers', 'Enemy health and damage'), T('showFps', 'Show FPS and ping')],
+  Crosshair: [{ custom: crossPreview }, { key: 'crossColor', label: 'Colour', color: true }, { key: 'reticle', label: 'Aiming reticle colour', color: true }, S('crossSize', 'Length', 0, 30, 1), S('crossGap', 'Gap', 0, 30, 1), S('crossWidth', 'Thickness', 1, 8, 1), T('crossDot', 'Centre dot'), T('crossOutline', 'Outline'), T('crossSpread', 'Open up with weapon spread')],
+  Video: [S('fov', 'Field of view', 70, 125, 1, '°'), T('adsFov', 'Zoom in when aiming'), S('renderScale', 'Render scale', .4, 1.5, .05, '×'), T('shadows', 'Shadows'), T('antialias', 'Antialiasing (after reload)'), S('bob', 'Weapon bob', 0, 1, .05), S('sway', 'Weapon sway when turning (hip only)', 0, 1.5, .05), T('dmgNumbers', 'Enemy health and damage'), T('showFps', 'Show FPS and ping')],
   Sound: [S('volume', 'Volume', 0, 1, .01), S('hitVolume', 'Hit sounds', 0, 1, .01)],
 };
 let tab = 'Mouse', capture = null;
@@ -63,11 +64,19 @@ function drawSettings() {
 export function openSettings() { $('settings').hidden = false; drawSettings(); }
 export function closeSettings() { capture = null; $('settings').hidden = true; }
 $('settings-close').onclick = closeSettings;
-$('settings-reset').onclick = () => { if (confirm('Reset every setting and keybind?')) { resetAll(); drawSettings(); } };
+let sure = 0;
+$('settings-reset').onclick = e => {                          // click twice: embedded pages can't show confirm()
+  if (Date.now() - sure > 3000) { sure = Date.now(); e.target.textContent = 'Click again to reset everything'; setTimeout(() => { e.target.textContent = 'Reset everything'; }, 3000); return; }
+  sure = 0; e.target.textContent = 'Reset everything'; resetAll(); drawSettings();
+};
 
 // ---- Loadout picker, used in the lobby and mid-match
 export function drawLoadout(box, onPick) {
-  const col = (ids, key, title) => { const d = el('div', 'guns'); d.append(el('h3', '', title)); for (const id of ids) { const w = WEAPONS[id], b = el('button', settings[key] === id ? 'gun on' : 'gun'); b.append(el('b', '', w.name), el('small', '', `${w.kind} · ${w.pellets > 1 ? w.pellets + '×' : ''}${w.dmg} dmg · ${w.rpm} rpm · ${w.mag} rounds`)); b.setAttribute('aria-pressed', settings[key] === id); b.onclick = () => { settings[key] = id; save(); onPick(); drawLoadout(box, onPick); }; d.append(b); } return d; };
+  const col = (ids, key, title) => { const d = el('div', 'guns'); d.append(el('h3', '', title)); for (const id of ids) { const w = WEAPONS[id], b = el('button', settings[key] === id ? 'gun on' : 'gun'); b.append(el('b', '', w.name), el('small', '', `${w.kind} · ${w.pellets > 1 ? w.pellets + '×' : ''}${w.dmg} dmg · ${w.rpm} rpm · ${w.mag} rounds`)); b.setAttribute('aria-pressed', settings[key] === id); b.onclick = () => { settings[key] = id; save(); onPick(); drawLoadout(box, onPick); }; d.append(b); }
+    const id = settings[key];
+    if (!WEAPONS[id].scope) { const r = el('div', 'inline sights'); r.append(el('span', '', `${WEAPONS[id].name} sight`)); for (const [k, t] of SIGHTS) { const b = el('button', settings.sights[id] === k ? 'on' : '', t); b.setAttribute('aria-pressed', settings.sights[id] === k); b.onclick = () => { settings.sights[id] = k; save(); drawLoadout(box, onPick); }; r.append(b); } d.append(r); }
+    return d;
+  };
   box.replaceChildren(col(PRIMARIES, 'primary', 'Primary'), col(SECONDARIES, 'secondary', 'Secondary'));
 }
 

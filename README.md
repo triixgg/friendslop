@@ -38,7 +38,9 @@ Serve it over HTTPS when it isn't localhost. Browsers limit the invite-copy butt
 
 ## Gunplay
 
-- Shots always land on the centre of the screen. The gun trails and bounces around it, but that is only visual (Settings > Video > Weapon sway).
+- Hip fire is accurate for everything but the shotgun, even while moving or jumping. Aiming adds zoom and removes the last bit of spread.
+- There is no visual recoil: the gun stays put when it fires, and shots always go to the centre of the screen.
+- Every gun except the sniper can use iron sights, a holo or a red dot. Pick them under your loadout, even mid-match.
 - The view climbs gently as you fire and settles into a sway you can learn. Pull down to hold it.
 - You keep 88% of your speed while aiming, so strafe, hop and duck through fights.
 
@@ -64,3 +66,5 @@ The server decides everything, at 60 updates a second. Client and server run the
 ```bash
 npm test
 ```
+
+`npm run build:solo` writes `dist/`, a static bots-only version that runs the match inside the page. It's for quick testing; playing with friends needs the server.

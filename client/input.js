@@ -8,7 +8,7 @@ let latched = 0;                                              // presses since t
 const toggles = { ads: false, crouch: false, sprint: false };
 const byId = Object.fromEntries(ACTIONS.map(a => [a.id, a]));
 
-export const input = { active: false, yaw: 0, pitch: 0, recoil: 0, recoilYaw: 0, zoomScale: 1, onAction: null, onUnlock: null };
+export const input = { active: false, yaw: 0, pitch: 0, recoil: 0, recoilYaw: 0, zoomScale: 1, free: false, edge: [0, 0], onAction: null, onUnlock: null };
 const RAD = Math.PI / 180, LIMIT = 1.55;
 
 onSettings(s => {
@@ -31,6 +31,7 @@ function release(code) { held.delete(code); const id = map.get(code); if (id) in
 
 addEventListener('keydown', e => {
   if (!input.active) return;
+  if (e.code === 'Escape' && input.free) return stopFree();
   if (e.code !== 'Escape' && !/^F\d+$/.test(e.code)) e.preventDefault();
   if (e.repeat) return;
   held.add(e.code); press(e.code);
@@ -44,6 +45,7 @@ addEventListener('blur', () => held.clear());
 addEventListener('mousemove', e => {
   if (!input.active) return;
   const k = BASE * RAD * input.zoomScale;
+  if (input.free) input.edge = [e.clientX, e.clientY].map((v, i) => { const f = v / (i ? innerHeight : innerWidth); return f < .08 ? f / .08 - 1 : f > .92 ? (f - .92) / .08 : 0; });
   input.yaw -= e.movementX * settings.sensX * k;
   const dy = -e.movementY * (settings.linkSens ? settings.sensX : settings.sensY) * k * (settings.invertY ? -1 : 1);
   // Pulling down against recoil uses up the kick first, so the view doesn't sink when recovery starts.
@@ -68,6 +70,12 @@ export function view() {
 }
 export function setView(yaw) { input.yaw = yaw; input.pitch = 0; input.recoil = input.recoilYaw = 0; }
 
+/** For frames that refuse to capture the mouse: look with plain mouse movement, and keep turning at the edges. */
+export function startFree() { input.free = input.active = true; input.edge = [0, 0]; document.body.classList.add('free'); }
+function stopFree() { input.free = input.active = false; input.edge = [0, 0]; held.clear(); toggles.ads = toggles.crouch = false; document.body.classList.remove('free'); input.onUnlock?.(); }
+export function unlock() { if (input.free) stopFree(); else document.exitPointerLock?.(); }
+export function edgeTurn(dt) { if (!input.free || !input.active) return; input.yaw -= input.edge[0] * 3.2 * dt * input.zoomScale; input.pitch = Math.max(-LIMIT, Math.min(LIMIT, input.pitch - input.edge[1] * 1.4 * dt * input.zoomScale)); }
+
 export async function lock(canvas) {
   try {
     if (settings.rawInput) {
@@ -84,6 +92,7 @@ export function goFullscreen() {
   return document.documentElement.requestFullscreen().then(() => navigator.keyboard?.lock?.()).catch(() => {});
 }
 document.addEventListener('pointerlockchange', () => {
+  if (input.free) return;
   const on = !!document.pointerLockElement;
   if (input.active && !on) { input.active = false; held.clear(); toggles.ads = toggles.crouch = false; input.onUnlock?.(); }
   else input.active = on;

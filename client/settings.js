@@ -20,15 +20,16 @@ export const DEFAULTS = {
   fov: 103, adsFov: true, renderScale: 1, shadows: true, antialias: true, bob: 0.6, sway: 1, showFps: true, dmgNumbers: true,
   crossColor: '#ffffff', crossSize: 6, crossGap: 4, crossWidth: 2, crossDot: false, crossOutline: true, crossSpread: true,
   volume: 0.6, hitVolume: 0.8,
-  primary: 0, secondary: 5,
+  primary: 1, secondary: 5, reticle: '#ff4a3d',
+  sights: { 0: 'holo', 1: 'dot', 3: 'iron', 4: 'holo', 5: 'iron', 6: 'iron' },
 };
 const KEY = 'friendslop.settings.v1';
 const defBinds = () => Object.fromEntries(ACTIONS.map(a => [a.id, [a.def[0] ?? null, a.def[1] ?? null]]));
 
-export const settings = { ...DEFAULTS, binds: defBinds() };
+export const settings = { ...DEFAULTS, sights: { ...DEFAULTS.sights }, binds: defBinds() };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-  for (const k of Object.keys(DEFAULTS)) if (typeof saved[k] === typeof DEFAULTS[k]) settings[k] = saved[k];
+  for (const k of Object.keys(DEFAULTS)) if (typeof saved[k] === typeof DEFAULTS[k]) settings[k] = k === 'sights' ? { ...DEFAULTS.sights, ...saved.sights } : saved[k];
   for (const a of ACTIONS) if (Array.isArray(saved.binds?.[a.id])) settings.binds[a.id] = saved.binds[a.id].slice(0, 2);
 } catch { /* unreadable settings fall back to defaults */ }
 
@@ -39,7 +40,7 @@ export function save() {
   for (const fn of listeners) fn(settings);
 }
 export function resetBinds() { settings.binds = defBinds(); save(); }
-export function resetAll() { const keep = settings.name; Object.assign(settings, DEFAULTS, { name: keep }); resetBinds(); }
+export function resetAll() { const keep = settings.name; Object.assign(settings, DEFAULTS, { name: keep, sights: { ...DEFAULTS.sights } }); resetBinds(); }
 
 /** Bind an input to an action slot, taking it off whatever used it before. Returns that action's label. */
 export function bind(id, slot, code) {
