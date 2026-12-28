@@ -92,5 +92,5 @@ input[type=range] { appearance: none; -webkit-appearance: none; flex: 1; min-wid
 .fuse::before, .fuse::after { content: ''; position: absolute; border-radius: 50%; transform: translate(-50%, -50%); box-sizing: border-box; }
 .fuse::before { width: var(--d); height: var(--d); border: 3px solid var(--c); box-shadow: 0 0 0 1px rgb(0 0 0 / .45), inset 0 0 0 1px rgb(0 0 0 / .45); }
 .fuse::after { width: 26px; height: 26px; border: 1.5px solid rgb(255 255 255 / .6); } #nums .fuse::after { width: 14px; height: 14px; }
-.fuse:not(.live)::before { opacity: .45; } .fuse.live { --c: #ffc93c; } .fuse.hot { --c: #ff4a3d; } .fuse.foe { --c: #ff4a3d; }
+.fuse:not(.live)::before { opacity: .45; } .fuse.live { --c: #ffc93c; } .fuse.hot { --c: #ff4a3d; }
 #fuse-tip { position: absolute; top: 100px; transform: translateX(-50%); white-space: nowrap; font-size: 15px; text-shadow: 0 1px 3px #000; }

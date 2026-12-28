@@ -1,7 +1,6 @@
 // The players you see: one skinned model per team, posed every frame from how they are moving. No canned animations.
 import * as THREE from 'three';
 import { gun, label } from './models.js';
-import { frag } from './arsenal.js';
 import { loadFile } from './gunmodels.js';
 
 const BAKED = [0x2fb8a6, 0xf0923e];                             // the two suit colours the model file comes with
@@ -171,7 +170,7 @@ export class Character {
     this.hold.translateX(lerp(READY[0], GRIP[0], up)).translateZ(lerp(READY[2], GRIP[2], up) + (e.weapon === 3 ? .055 : e.weapon === 4 ? .075 : 0)); // the pump and the machine gun are a long reach
 
     if (job) { this.hold.position.set(.05, neckY - .22, neckZ + .2); this.hold.rotation.set(.5, Math.PI / 2, 0, 'YXZ'); this.hold.rotation.order = 'XYZ'; } // the gun hangs across the back
-    const held = flags.frag ? 'frag' : e.weapon; if (held !== this.weapon) { this.weapon = held; this.hold.clear(); const g = held === 'frag' ? frag(true) : gun(e.weapon, 'iron', true); this.hold.add(g); this.gun = g; this.grip = null; }
+    if (e.weapon !== this.weapon) { this.weapon = e.weapon; this.hold.clear(); const g = gun(e.weapon, 'iron', true); this.hold.add(g); this.gun = g; this.grip = null; }
     if (this.mesh) { this.mesh.geometry = flags.far ? model.far : model.geometry; this.pose(e, { run, air, sl, low, dx, dz, reach: reachOut, bounce }); }
     this.bubble.visible = !!flags.shield; this.bubble.position.y = e.h / 2; this.bubble.scale.set(.6, e.h * .62, .6);
     if (this.tag) this.tag.position.y = e.h + .32;

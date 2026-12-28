@@ -71,13 +71,13 @@ export class Hud {
     t.total += m.dmg; t.at = performance.now(); t.dead = m.dead; t.p = m.p; t.num.textContent = t.total; t.num.className = m.head ? 'head' : '';
     t.num.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 110);
   }
-  /** Closing rings. mine: how much fuse the grenade in your hand has left, 0..1, or null. list: [[id, { x, y, z, mine }, left]] */
+  /** Closing rings. mine: how much fuse the grenade in your hand has left, 0..1, or null. list: [[id, { x, y, z }, left]] */
   fuses(mine, cooking, list, cam) {
     const box = $('fuse'), ring = (e, k, big, small) => { e.style.setProperty('--d', small + (big - small) * k + 'px'); e.classList.toggle('hot', k < .34); };
     box.hidden = mine == null; if (mine != null) { ring(box, mine, 170, 26); box.classList.toggle('live', cooking); const name = keyName(settings.binds.fire.find(Boolean)); set($('fuse-tip'), cooking ? 'Let go to throw' : `Hold ${name[0].toLowerCase() + name.slice(1)} to cook, let go to throw`); }
     const all = this.rings ??= new Map(), here = new Set(list.map(([id]) => id)); for (const [id, e] of all) if (!here.has(id)) { e.remove(); all.delete(id); }
     for (const [id, n, k] of list) {
-      let e = all.get(id); if (!e?.isConnected) { e = el('div', 'fuse live' + (n.mine ? '' : ' foe')); $('nums').append(e); all.set(id, e); }
+      let e = all.get(id); if (!e?.isConnected) { e = el('div', 'fuse live'); $('nums').append(e); all.set(id, e); }
       const v = cam.position.clone().set(n.x, n.y, n.z).project(cam); e.style.visibility = v.z > 1 ? 'hidden' : ''; if (v.z > 1) continue;
       ring(e, k, 84, 14); e.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px, ${(-v.y * .5 + .5) * innerHeight}px)`;
     }

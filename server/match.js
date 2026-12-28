@@ -332,7 +332,7 @@ export class Match {
     if (this.events.length) { const m = { t: 'ev', l: this.events }; for (const p of people) this.io.send(p.id, m); this.events = []; }
     const body = encodeBody(this.now, [...this.players.values()].map(p => ({
       id: p.id, x: p.s.x, y: p.s.y, z: p.s.z, yaw: p.yaw, pitch: p.pitch, h: p.s.h, hp: p.hp, weapon: weaponOf(p.s).id,
-      flags: (p.s.alive ? F.ALIVE : 0) | (p.s.ground ? F.GROUND : 0) | (p.s.slide ? F.SLIDE : 0) | (p.s.ads > 0.5 ? F.ADS : 0) | (p.s.reload ? F.RELOAD : 0) | (this.now < p.shieldUntil ? F.SHIELD : 0) | (p.s.hold ? F.FRAG : 0),
+      flags: (p.s.alive ? F.ALIVE : 0) | (p.s.ground ? F.GROUND : 0) | (p.s.slide ? F.SLIDE : 0) | (p.s.ads > 0.5 ? F.ADS : 0) | (p.s.reload ? F.RELOAD : 0) | (this.now < p.shieldUntil ? F.SHIELD : 0),
     })));
     for (const p of people) this.io.snap(p.id, encodeSnap(body, p.ack, p.s));
   }

@@ -3,7 +3,7 @@ import { FIELDS } from './sim.js';
 
 export const MSG_INPUT = 1, MSG_SNAP = 2;
 export const SNAP_HZ = 60;
-export const F = { ALIVE: 1, GROUND: 2, SLIDE: 4, ADS: 8, RELOAD: 16, SHIELD: 32, FRAG: 64 };
+export const F = { ALIVE: 1, GROUND: 2, SLIDE: 4, ADS: 8, RELOAD: 16, SHIELD: 32 };
 
 /** client -> server. viewTime is the server time at which the client is drawing everyone else. */
 export function encodeInput(cmds, viewTime) {
