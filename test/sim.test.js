@@ -217,3 +217,9 @@ test('running turns bend your path instead of stopping you, and landing into a s
   const s = make(); run(s, B.FWD | B.SPRINT, 1); const v = speed(s); let low = 9; for (let i = 0; i < 60; i++) { step(s, { seq: seq++, btn: B.FWD | B.SPRINT, yaw: Math.PI / 2 * Math.min(1, i / 30), pitch: 0 }, ctx()); low = Math.min(low, speed(s)); } assert.ok(low > v * .85, `slowest ${low} of ${v}`); assert.ok(s.vx < -v * .9, 'and you end up going the new way');
   const land = btn => { const q = make(); run(q, B.FWD | B.SPRINT, 1); run(q, B.FWD | B.CROUCH, .05); run(q, B.JUMP, DT); while (!q.ground) step(q, { seq: seq++, btn, yaw: 0, pitch: 0 }, ctx()); return speed(q); }; assert.ok(land(B.FWD | B.CROUCH) > land(B.FWD | B.SPRINT) + .3);
 });
+
+test('the tracks on Switchyard: no view from one spawn to the other, and still a way through', () => {
+  const m = MAPS.switchyard, g = navGraph(m), lane = g.nodes.filter(n => Math.abs(n.z) <= 12 && n.y < 4), west = lane.filter(n => n.x < -62), east = lane.filter(n => n.x > 54); let open = 0;
+  for (const a of west) for (const b of east) { const d = [b.x - a.x, b.y - a.y, b.z - a.z], l = Math.hypot(...d); if (!raycast(m.solids, a.x, a.y + 1.6, a.z, d[0] / l, d[1] / l, d[2] / l, l)) open++; }
+  assert.equal(open, 0); assert.ok(findPath(g.near(-74, 0, 0), g.near(74, 0, 0)).length);
+});

@@ -19,7 +19,7 @@ function segments(e, hp, max) { const n = Math.max(4, Math.min(16, Math.round(ma
 export class Hud {
   constructor() {
     this.fpsN = 0; this.fpsT = 0; this.fps = 0; this.tracked = new Map();
-    onSettings(s => { const c = $('cross').style; c.setProperty('--c', s.crossColor); $('dot').style.background = s.reticle; $('dot').style.setProperty('--r', s.reticle); c.setProperty('--l', s.crossSize + 'px'); c.setProperty('--w', s.crossWidth + 'px'); c.setProperty('--o', s.crossOutline ? '0 0 0 1px rgba(0,0,0,.65)' : 'none'); $('cross').classList.toggle('dot', s.crossDot); });
+    onSettings(s => { const c = $('cross').style; c.setProperty('--c', s.crossColor); $('dot').style.background = s.reticle; $('dot').style.setProperty('--r', s.reticle); $('dot').style.scale = s.reticleSize; c.setProperty('--l', s.crossSize + 'px'); c.setProperty('--w', s.crossWidth + 'px'); c.setProperty('--o', s.crossOutline ? '0 0 0 1px rgba(0,0,0,.65)' : 'none'); $('cross').classList.toggle('dot', s.crossDot); });
   }
   /** Teammates over your own health, refreshed a few times a second. */
   mates(v, t) {
