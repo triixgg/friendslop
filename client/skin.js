@@ -6,8 +6,8 @@ import { WEAPONS } from '../shared/weapons.js';
 
 export const SKINS = [['crown', 'Crown'], ['matte', 'Matte black'], ['ice', 'Ice white'], ['none', 'Default']];
 const KINDS = ['none', 'crown', 'matte', 'ice'];                 // by number, as sent to the other players
-/** The number of the camo this gun of yours wears, 0 for none. The main switch turns all of them off at once. */
-export const wearing = id => settings.camo ? Math.max(0, KINDS.indexOf(settings.skins[id])) : 0;
+/** The number of the camo this gun of yours wears, or the holo or red dot on it (on: 'optics'), 0 for none. The main switch turns all of them off at once. */
+export const wearing = (id, on = 'skins') => settings.camo ? Math.max(0, KINDS.indexOf(settings[on][id])) : 0;
 /** What to ask models.js for: a camo's number and a team in one, or null. */
 export const camoOf = (kind, team) => kind ? kind * 2 + team : null;
 // The crown camo's paint is always the team's colour. The other two have just the crown on one plain colour. The same objects sit in every painted gun, so changing one repaints them all.
@@ -27,6 +27,8 @@ const FIT = {
   5: { crown: [.048, .033, .024], scope: [.118, .033, .018], shift: .02, size: .5 },
   6: { crown: [.2, .032, .028], scope: [-.028, .03, .024], shift: .0, size: .55 },
   7: { crown: [.05, .024, .046], scope: [.118, -.075, .034], shift: 0, size: 1 },
+  holo: { crown: [.002, -.0135, .0135], scope: [0, 9, 1], shift: .02, size: .14 },
+  dot: { crown: [.001, .0135, .0105], scope: [0, 9, 1], shift: .02, size: .14 },
 };
 const L = .8, H = .4, BACK = .3;                                // metres of gun one copy of the paint covers, and how much of it lies behind the grip
 let paint = null, marks = null;

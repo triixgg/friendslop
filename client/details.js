@@ -3,6 +3,11 @@
 const IRON = 0x3a4148, STEEL = 0x8d989c, DARK = 0x1f2428, CREAM = 0xe9e2d2, YELLOW = 0xe0ae3a;
 const shade = (c, k) => [16, 8, 0].reduce((n, b) => n | Math.min(255, (c >> b & 255) * k) << b, 0);
 
+/** Stairs drawn as real steps rather than one smooth slope. */
+export const stepped = s => !!s.dir && ['wood', 'plate'].includes(s.tex) && s.y1 - s.y0 > 1.2;
+const stepCount = s => Math.max(4, Math.round((s.y1 - s.y0) / .24));
+/** Height of the step at a place on stairs like that. */
+export const stepTop = (s, x, z) => { const n = stepCount(s), u = s.dir[1] === 'x' ? (x - s.x0) / (s.x1 - s.x0) : (z - s.z0) / (s.z1 - s.z0), i = Math.max(0, Math.min(n - 1, Math.floor(u * n))); return s.y0 + (s.y1 - s.y0) * ((s.dir[0] === '+' ? i : n - 1 - i) + .5) / n; };
 export function detail(map, { add, poly, solids, tall, inside, fix, free, along, claim, spot, face, sheets, tries, scale, ground, floors, area, cross, R, rnd, pick, low, outdoor }) {
   const W = s => s.x1 - s.x0, D = s => s.z1 - s.z0, H = s => s.y1 - s.y0, G = s => s.g ?? 0, near = (a, b, e = .12) => Math.abs(a - b) < e;
   /** The four upright sides of a block; heights count from its own foot. */
@@ -12,7 +17,7 @@ export function detail(map, { add, poly, solids, tall, inside, fix, free, along,
   const disc = (f, tex, c, a, y, r, out) => { const l = []; for (let i = 0; i < 8; i++) { const k = i / 8 * Math.PI * 2 + .39; l.push(spot(f, a + Math.cos(k) * r, y + Math.sin(k) * r, out)); } poly(tex, c, f.axis === 'x' === f.o > 0 ? l : l.reverse()); };
 
   for (const s of solids) {
-    const w = W(s), d = D(s), h = H(s), foot = s.y0 - G(s); if (s.dir) { if (['wood', 'plate'].includes(s.tex) && h > 1.2) stairs(s); continue; }
+    const w = W(s), d = D(s), h = H(s), foot = s.y0 - G(s); if (s.dir) { if (stepped(s)) stairs(s); continue; }
     // Trucks: a cab with glass, doors and mirrors; a bonnet with a grille and lamps; round wheels
     if (s.tex === 'plate' && near(w, 1.8) && near(d, 2.1) && h > 1.7 && h < 2.2) {
       for (const f of sides(s)) if (f.axis === 'x') { fix(f, 'glass', 0x23343e, f.a0 + .55, f.a1 - .15, h * .55, h * .9, 0, .012); fix(f, 'plate', shade(s.c, .8), f.a0 + .45, f.a0 + .465, .1, h * .95, 0, .012); fix(f, 'plate', shade(s.c, .8), f.a1 - .1, f.a1 - .085, .1, h * .95, 0, .012); fix(f, 'plate', DARK, f.a0 + .55, f.a0 + .75, h * .45, h * .48, 0, .035); fix(f, 'plate', DARK, f.a1 - .2, f.a1 - .12, h * .6, h * .82, .03, .2); fix(f, 'plate', DARK, f.a0 + .5, f.a1 - .1, .02, .07, 0, .1); }
@@ -36,9 +41,13 @@ export function detail(map, { add, poly, solids, tall, inside, fix, free, along,
     if (!low && ['wood', 'roof', 'paving', 'plaster', 'concrete', 'plate'].includes(s.tex) && h < .75 && foot > 2.2 && Math.min(w, d) > 2.6) ceiling(s);
   }
 
+  /** A full staircase: every step is solid down to the bottom, with a board on top that sticks out a little. Its middle line follows the smooth slope you really walk on. */
   function stairs(s) {
-    const x = s.dir[1] === 'x', len = x ? W(s) : D(s), n = Math.max(4, Math.round(H(s) / .24)), up = s.dir[0] === '+', c = s.tex === 'wood' ? 0xb58a5c : STEEL, [a0, b0, b1] = x ? [s.x0, s.z0, s.z1] : [s.z0, s.x0, s.x1];
-    for (let i = 0; i < n; i++) { const a = a0 + (i + .5) * len / n, y = s.y0 + H(s) * (up ? (i + .5) / n : 1 - (i + .5) / n), k = up ? -1 : 1, bar = (tex, col, p, q, y0, y1) => add(tex, col, x ? [Math.min(p, q), Math.max(p, q), y0, y1, b0 + .02, b1 - .02] : [b0 + .02, b1 - .02, y0, y1, Math.min(p, q), Math.max(p, q)]); bar(s.tex, c, a, a + k * .05, y - .05, y + .016); if (!low) bar('plate', DARK, a + k * .05, a + k * .085, y - .06, y + .003 - H(s) / len * .05); }
+    const x = s.dir[1] === 'x', len = x ? W(s) : D(s), n = stepCount(s), up = s.dir[0] === '+', wood = s.tex === 'wood', [a0, b0, b1] = x ? [s.x0, s.z0, s.z1] : [s.z0, s.x0, s.x1];
+    for (let i = 0; i < n; i++) {
+      const p = a0 + i * len / n, q = p + len / n, y = s.y0 + H(s) * ((up ? i : n - 1 - i) + .5) / n, box = (c, p, q, y0, y1, out) => add(s.tex, c, x ? [p, q, y0, y1, b0 - out, b1 + out] : [b0 - out, b1 + out, y0, y1, p, q]);
+      box(wood ? 0x7d5a3a : shade(STEEL, .62), p, q, s.y0, y - .035, 0); box(wood ? 0xb58a5c : STEEL, up ? p - .03 : p, up ? q : q + .03, y - .035, y, .02);
+    }
   }
   // Under every floor and roof: beams, a run of pipe, and a lamp that really lights the room
   function ceiling(s) {

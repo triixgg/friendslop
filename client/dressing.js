@@ -2,7 +2,7 @@
 // below head height it is flush with a surface or ankle-high; anything bigger hangs overhead or sits outside the walls.
 import * as THREE from 'three';
 import { signSheet, posterSheet, plantSheet, markSheet, facadeGlow, facadeSheet, picture } from './surfaces.js';
-import { detail } from './details.js';
+import { detail, stepped } from './details.js';
 import { buildings, flagSheet, crownSheet, hip, stadium } from './arena.js';
 
 const IRON = 0x3a4148, BRASS = 0xc9a45c, WHITE = 0xe9e2d2;
@@ -30,7 +30,7 @@ export function dress(map, { add, poly, blob, inside, root, low }) {
     if (s.tex === 'plate' && thin < .22 && h < .95 && h > .3 && !s.dir) add('plate', 0x8d989c, [s.x0 - .025, s.x1 + .025, s.y1 - .02, s.y1 + .03, s.z0 - .025, s.z1 + .025]); // rail caps
     if (s.tex === 'fabric') { const n = Math.round(w / .28); for (let i = 0; i < n; i++) for (const z of [s.z0, s.z1]) add('fabric', i % 2 ? 0xf3ead6 : s.c, [s.x0 + i * w / n, s.x0 + (i + 1) * w / n, s.y0 - .14 - (i % 2) * .03, s.y0, z - .012, z + .012]); } // scalloped edge
     if (s.tex === 'plate' && h > 2.8 && w > 5 && d > 2 && d < 3 && s.y0 === g) tram(s, g);
-    if (s.dir && h > 1) for (const e of [0, 1]) { const x = s.dir[1] === 'x'; if (!x) continue; const z = e ? s.z1 : s.z0, n = Math.round(w / .5); for (let i = 0; i < n; i++) { const u = (i + .5) / n, y = s.y0 + h * (s.dir[0] === '+' ? u : 1 - u); add('plate', 0xc9a24a, [s.x0 + i * w / n + .03, s.x0 + (i + .75) * w / n, y - .03, y + .012, z - .06 * e - .0, z + .06 * (1 - e)]); } }
+    if (s.dir && h > 1 && !stepped(s)) for (const e of [0, 1]) { const x = s.dir[1] === 'x'; if (!x) continue; const z = e ? s.z1 : s.z0, n = Math.round(w / .5); for (let i = 0; i < n; i++) { const u = (i + .5) / n, y = s.y0 + h * (s.dir[0] === '+' ? u : 1 - u); add('plate', 0xc9a24a, [s.x0 + i * w / n + .03, s.x0 + (i + .75) * w / n, y - .03, y + .012, z - .06 * e - .0, z + .06 * (1 - e)]); } }
   }
   function tram(s, up) {
     const plain = add, lift = (tex, c, [a, b, y0, y1, e, f]) => plain(tex, c, [a, b, y0 + up, y1 + up, e, f]);

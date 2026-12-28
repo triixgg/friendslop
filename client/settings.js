@@ -24,14 +24,15 @@ export const DEFAULTS = {
   primary: 1, secondary: 5, reticle: '#ff4a3d', reticleSize: 1,
   sights: { 0: 'holo', 1: 'dot', 3: 'iron', 4: 'holo', 5: 'iron', 6: 'iron', 7: 'dot' },
   skins: { 0: 'crown', 1: 'crown', 2: 'crown', 3: 'crown', 4: 'crown', 5: 'crown', 6: 'crown', 7: 'crown' },
+  optics: { 0: 'none', 1: 'none', 3: 'none', 4: 'none', 5: 'none', 6: 'none', 7: 'none' },               // the camo on the holo or red dot itself
 };
 const KEY = 'friendslop.settings.v1';
 const defBinds = () => Object.fromEntries(ACTIONS.map(a => [a.id, [a.def[0] ?? null, a.def[1] ?? null]]));
 
-export const settings = { ...DEFAULTS, sights: { ...DEFAULTS.sights }, skins: { ...DEFAULTS.skins }, binds: defBinds() };
+export const settings = { ...DEFAULTS, sights: { ...DEFAULTS.sights }, skins: { ...DEFAULTS.skins }, optics: { ...DEFAULTS.optics }, binds: defBinds() };
 try {
   const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
-  for (const k of Object.keys(DEFAULTS)) if (typeof saved[k] === typeof DEFAULTS[k]) settings[k] = k === 'sights' || k === 'skins' ? { ...DEFAULTS[k], ...saved[k] } : saved[k];
+  for (const k of Object.keys(DEFAULTS)) if (typeof saved[k] === typeof DEFAULTS[k]) settings[k] = ['sights', 'skins', 'optics'].includes(k) ? { ...DEFAULTS[k], ...saved[k] } : saved[k];
   for (const a of ACTIONS) if (Array.isArray(saved.binds?.[a.id])) settings.binds[a.id] = saved.binds[a.id].slice(0, 2);
 } catch { /* unreadable settings fall back to defaults */ }
 
@@ -42,7 +43,7 @@ export function save() {
   for (const fn of listeners) fn(settings);
 }
 export function resetBinds() { settings.binds = defBinds(); save(); }
-export function resetAll() { const { name, rules } = settings; Object.assign(settings, DEFAULTS, { name, rules, sights: { ...DEFAULTS.sights }, skins: { ...DEFAULTS.skins } }); resetBinds(); }
+export function resetAll() { const { name, rules } = settings; Object.assign(settings, DEFAULTS, { name, rules, sights: { ...DEFAULTS.sights }, skins: { ...DEFAULTS.skins }, optics: { ...DEFAULTS.optics } }); resetBinds(); }
 
 /** Bind an input to an action slot, taking it off whatever used it before. Returns that action's label. */
 export function bind(id, slot, code) {

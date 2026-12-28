@@ -42,7 +42,7 @@ export class Game {
     this.gunScene = new THREE.Scene(); { const p = new THREE.PMREMGenerator(renderer); this.env = p.fromScene(new RoomEnvironment(), .03); this.gunScene.environment = this.env.texture; p.dispose(); } this.gunCam = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
     const dim = this.world.night ? .5 : 1; this.gunScene.environmentIntensity = dim; this.gunScene.add(new THREE.HemisphereLight(dim < 1 ? 0xbfcdf0 : 0xffffff, 0xb09a80, 1.5 * dim)); const l = new THREE.DirectionalLight(dim < 1 ? 0xc6d6ff : this.map.sunColor, 2.2 * dim); l.position.set(1, 2, 1); this.gunScene.add(l);
     this.pivot = new THREE.Group(); this.rig = new THREE.Group(); this.pivot.add(this.rig); this.gunScene.add(this.pivot);
-    this.guns = WEAPONS.map(w => { const g = gun(w.id, settings.sights[w.id], false, camoOf(wearing(w.id), 0)); g.visible = false; this.rig.add(g); return g; });
+    this.guns = WEAPONS.map(w => { const g = gun(w.id, settings.sights[w.id], false, camoOf(wearing(w.id), 0), camoOf(wearing(w.id, 'optics'), 0)); g.visible = false; this.rig.add(g); return g; });
     this.flash = new THREE.Mesh(new THREE.PlaneGeometry(.2, .2), new THREE.MeshBasicMaterial({ map: this.fx.stars.m.material.map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.flash.visible = false; this.rig.add(this.flash);
     this.flare = new THREE.PointLight(0xffa640, 0, 1.6, 1.4); this.rig.add(this.flare); // each shot lights the inside of the sight
     this.frag = new THREE.Group(); this.frag.add(frag(), frag(false, false)); this.frag.visible = false; this.rig.add(this.frag); // with its pin, and without
@@ -254,8 +254,8 @@ export class Game {
   }
   drawNades(dt) { for (const n of this.nades.values()) { n.acc += dt; while (n.acc >= DT && n.t > 0) { n.acc -= DT; const vy = n.vy; stepNade(n, this.map.solids); if (vy < -1.5 && n.vy > 0) sfx.bounce([n.x, n.y, n.z]); } n.mesh.position.set(n.x, n.y, n.z); const v = Math.hypot(n.vx, n.vz); n.mesh.rotation.x -= v * dt * .9; n.mesh.rotation.z += v * dt * .35; } }
   drawGun(dt, alive, w, speed) {
-    const s = this.s, kind = w.scope ? 'iron' : settings.sights[w.id] ?? 'iron', camo = camoOf(wearing(w.id), this.info.get(this.me)?.team ?? 0), worn = this.guns[w.id].userData;
-    if (worn.kind !== kind || worn.camo !== camo) { this.rig.remove(this.guns[w.id]); this.rig.add(this.guns[w.id] = gun(w.id, kind, false, camo)); }
+    const s = this.s, kind = w.scope ? 'iron' : settings.sights[w.id] ?? 'iron', side = this.info.get(this.me)?.team ?? 0, camo = camoOf(wearing(w.id), side), paint = camoOf(wearing(w.id, 'optics'), side), worn = this.guns[w.id].userData;
+    if (worn.kind !== kind || worn.camo !== camo || worn.paint !== paint) { this.rig.remove(this.guns[w.id]); this.rig.add(this.guns[w.id] = gun(w.id, kind, false, camo, paint)); }
     // Hands full: the gun drops out of view before the bomb comes up
     const full = this.job ? 1 : 0; this.stow = (this.stow ?? 0) + (full - (this.stow ?? 0)) * damp(full ? 13 : 10, dt); const stowed = this.stow > .75 || this.hands && this.kneel > .3;
     this.nadeOut = !!s.hold || (this.toss ?? 0) > .45; const g = this.guns[w.id]; this.guns.forEach(x => { x.visible = x === g && !stowed && !this.nadeOut; }); if (!alive) { this.frag.visible = false; return; }
