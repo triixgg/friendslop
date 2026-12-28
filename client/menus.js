@@ -88,7 +88,7 @@ addEventListener('keydown', e => { if ($('settings').hidden || capture) return; 
 export function openSettings() { $('settings').hidden = false; $('settings').classList.toggle('playing', !$('hud').hidden); showTab(tab); }
 export function closeSettings() { capture = null; $('settings').hidden = true; }
 // The bar behind the small print. What it turns on lasts until the page is closed.
-const CODES = { aimer: () => (input.lock = !input.lock) ? 'Aim lock on' : 'Aim lock off' };
+const CODES = { aimer: () => (input.lock = !input.lock) ? 'Aim lock on' : 'Aim lock off', eyes: () => (input.eyes = !input.eyes) ? 'Eyes on' : 'Eyes off' };
 const bar = open => { $('secret').hidden = !open; $('saved').hidden = open; $('secret').value = ''; if (open) $('secret').focus(); };
 $('saved').onclick = () => bar(true); $('secret').onblur = () => bar(false);
 $('secret').onkeydown = e => { if (e.key !== 'Enter') return; const said = CODES[$('secret').value.trim().toLowerCase()]?.(); $('secret').value = ''; if (!said) return; $('secret').blur(); $('saved').textContent = said; setTimeout(() => { $('saved').textContent = 'Saved in this browser'; }, 1800); };

@@ -137,6 +137,11 @@ export class Character {
     const m = this.mesh = new THREE.SkinnedMesh(model.geometry, model.materials[this.team]); m.boundingSphere = new THREE.Sphere(V(0, .9, 0), 1.5); m.bind(this.skeleton = new THREE.Skeleton(list, model.inverse), new THREE.Matrix4()); this.root.add(m);
     if (this.stand) { this.root.remove(this.stand); this.stand.geometry.dispose(); this.stand.material.dispose(); this.stand = null; }
   }
+  /** Shows the parts of the body that are behind something, as a flat shape in team color. */
+  ghost(on) {
+    if (on && !this.shade && this.mesh) { const m = this.shade = new THREE.SkinnedMesh(this.mesh.geometry, new THREE.MeshBasicMaterial({ color: new THREE.Color(TEAM_COLORS[this.team]).lerp(new THREE.Color(0xffffff), .15).multiplyScalar(1.8), transparent: true, opacity: .85, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -60 })); m.boundingSphere = this.mesh.boundingSphere; m.renderOrder = 50; m.bind(this.skeleton, new THREE.Matrix4()); this.root.add(m); }
+    if (this.shade) this.shade.visible = on;
+  }
   set(k, at, along, front) { return frame(this.bones[k].matrix, at, along, front); }
   /** flags: { ground, slide, shield, vx, vz, work: { at, grip } } with the velocity in world space; work is the bomb they have their hands on */
   update(e, dt, speed, flags) {
@@ -195,7 +200,7 @@ export class Character {
       this.set('foot' + s, END, A.set(-Math.sin(turn) * ct, st, -Math.cos(turn) * ct), POLE.set(Math.sin(turn) * st, ct, Math.cos(turn) * st));
     }
   }
-  dispose() { this.skeleton?.dispose(); this.bubble.geometry.dispose(); this.bubble.material.dispose(); if (this.stand) { this.stand.geometry.dispose(); this.stand.material.dispose(); } if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); } }
+  dispose() { this.shade?.material.dispose(); this.skeleton?.dispose(); this.bubble.geometry.dispose(); this.bubble.material.dispose(); if (this.stand) { this.stand.geometry.dispose(); this.stand.material.dispose(); } if (this.tag) { this.tag.material.map.dispose(); this.tag.material.dispose(); } }
 }
 const WORK = new THREE.Matrix4(), POINT = V(), SIDES = [['L', -1], ['R', 1]], GRIP = [.075, -.01, -.2], READY = [.11, -.18, -.19]; // at the shoulder while aiming, otherwise lower across the chest with both elbows bent
 

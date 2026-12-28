@@ -71,6 +71,16 @@ export class Hud {
     t.total += m.dmg; t.at = performance.now(); t.dead = m.dead; t.p = m.p; t.num.textContent = t.total; t.num.className = m.head ? 'head' : '';
     t.num.animate([{ transform: 'scale(1.35)' }, { transform: 'scale(1)' }], 110);
   }
+  /** Name, health and distance under each enemy, wherever they are. list: [[id, entity]] */
+  eyes(list, info, cam) {
+    const all = this.eyeTags ??= new Map(), here = new Set(list.map(([id]) => id)); for (const [id, t] of all) if (!here.has(id)) { t.remove(); all.delete(id); }
+    for (const [id, e] of list) {
+      let t = all.get(id); if (!t?.isConnected) { t = el('div', 'eye'); $('nums').append(t); all.set(id, t); }
+      const v = cam.position.clone().set(e.x, e.y - .08, e.z).project(cam); t.style.visibility = v.z > 1 ? 'hidden' : ''; if (v.z > 1) continue;
+      const text = `${info.get(id).name} · ${Math.ceil(e.hp)} hp · ${Math.round(Math.hypot(e.x - cam.position.x, e.y - cam.position.y, e.z - cam.position.z))} m`; if (t.textContent !== text) t.textContent = text;
+      t.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px, ${(-v.y * .5 + .5) * innerHeight}px) translate(-50%, 0)`;
+    }
+  }
   bars(seen, cam, max, canSee) {
     const now = performance.now();
     for (const [id, t] of this.tracked) {

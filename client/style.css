@@ -87,3 +87,4 @@ input[type=range] { appearance: none; -webkit-appearance: none; flex: 1; min-wid
 @media (max-width: 760px) { #mini { width: 120px; height: 120px; left: 8px; top: 8px; } }
 
 #secret { width: 170px; }
+.eye { position: absolute; left: 0; top: 0; padding: 1px 6px; font-size: 13px; white-space: nowrap; color: #fff; background: rgb(12 13 18 / .6); }
