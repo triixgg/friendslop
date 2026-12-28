@@ -23,7 +23,12 @@ export const PRIMARIES = WEAPONS.filter(w => w.slot === 0).map(w => w.id);
 export const SECONDARIES = WEAPONS.filter(w => w.slot === 1).map(w => w.id);
 export const MELEE = { dmg: 110, range: 2.1, cd: 0.7 };
 // fuse: seconds from pulling the pin, whether it is still in the hand or already thrown · draw: time to take it out or get the gun back
-export const NADE = { count: 1, fuse: 3, draw: 0.28, speed: 17, radius: 5.5, dmg: 170, cd: 0.7 };
+export const NADE = { count: 1, fuse: 3, draw: 0.28, speed: 17, cd: 0.7, radius: 6,
+  dmg: [[1, 200], [2, 150], [3, 150], [5, 75], [6, 75]] };           // [metres from the blast, damage], sliding evenly from one to the next; nothing beyond the radius
+export function blast(d) {
+  if (d > NADE.radius) return 0; const l = NADE.dmg, i = l.findIndex(p => d <= p[0]); if (i <= 0) return l[0][1];
+  const [a, x] = l[i - 1], [b, y] = l[i]; return Math.round(x + (y - x) * (d - a) / (b - a));
+}
 
 export function falloff(w, dist) {
   if (dist <= w.near) return 1;

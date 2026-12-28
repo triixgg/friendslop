@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { MAPS } from '../shared/maps.js';
 import { B, DT, FIELDS, newState, spawnState, step, shotDirs, lookDir, MOVE, spreadOf } from '../shared/sim.js';
 import { blocked, raycast, rayPlayer, topAt } from '../shared/physics.js';
-import { NADE, WEAPONS, falloff } from '../shared/weapons.js';
+import { NADE, WEAPONS, blast, falloff } from '../shared/weapons.js';
 import { decodeInput, decodeSnap, encodeBody, encodeInput, encodeSnap } from '../shared/protocol.js';
 import { navGraph, findPath } from '../server/bots.js';
 import { Match } from '../server/match.js';
@@ -247,4 +247,20 @@ test('the ARX-250 flips to its second magazine quickly, then has to replace both
   run(s, B.FIRE, 30 * 60 / w.rpm + .1, ctx(), on); assert.deepEqual(swaps, [true, false]); run(s, 0, w.twin); assert.equal(s.a0, 0, 'the full reload takes longer'); run(s, 0, w.reload); assert.deepEqual([s.a0, s.spare], [30, 30]);
   s.a0 = 12; run(s, B.RELOAD, .1); run(s, 0, w.twin); assert.deepEqual([s.a0, s.spare], [30, 12], 'the rounds you left stay in the other magazine');
   s.slot = 1; s.a1 = 3; run(s, B.RELOAD, .1); run(s, 0, 2); assert.deepEqual([s.a1, s.spare], [WEAPONS[5].mag, 12], 'the pistol leaves them alone');
+});
+test('a grenade hits hard up close and stops at six metres', () => {
+  assert.deepEqual([0, .5, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 6.01].map(blast), [200, 200, 200, 175, 150, 150, 150, 113, 75, 75, 0]);
+});
+test('no staircase stands in front of a door or window', () => {
+  for (const m of Object.values(MAPS)) for (const o of m.openings) for (const s of m.solids) if (s.dir) for (let a = o.a0 + .1; a < o.a1; a += .1) for (let d = -1.3; d <= 1.3; d += .1) {
+    const x = o.axis === 'x' ? a : o.at + d, z = o.axis === 'x' ? o.at + d : a; if (x > s.x0 && x < s.x1 && z > s.z0 && z < s.z1 && s.y0 < o.lo + 1.8) assert.ok(topAt(s, x, z) <= o.lo + .45, `${m.id}: stairs at ${s.x0},${s.z0} block the ${o.door ? 'door' : 'window'} at ${o.axis} ${o.at}, ${o.a0}`); }
+});
+test('bots can walk up every staircase', () => {
+  for (const m of Object.values(MAPS)) { const g = navGraph(m), [x, y, z] = m.spawns[0][0], home = g.near(x, y, z); for (const s of m.solids) if (s.dir) {
+    const f = s.dir[0] === '+' ? 1 : 0, X = s.dir[1] === 'x', px = X ? s.x0 + (s.x1 - s.x0) * f : (s.x0 + s.x1) / 2, pz = X ? (s.z0 + s.z1) / 2 : s.z0 + (s.z1 - s.z0) * f, n = g.near(px, s.y1, pz); assert.ok(Math.abs(n.y - s.y1) < .9 && findPath(home, n), `${m.id}: the stairs at ${s.x0},${s.z0}`); } }
+});
+test('an exploding grenade hurts by how far it is from the body', () => {
+  const m = new Match({ ...defaultRules(), map: 'switchyard', size: 1 }, { send() {}, snap() {}, end() {} }), [a, b] = [1, 2].map(id => m.add({ id, name: 'p' + id, team: id - 1, loadout: [0, 5] })); m.map = { ...m.map, solids: [] }; m.phase = 'live'; m.now = 1e6;
+  const took = (who, d) => { for (const p of [a, b]) { p.hp = 250; p.shieldUntil = 0; Object.assign(p.s, { alive: 1, x: p === who ? d : 90, y: 0, z: 0, h: 1.75 }); } m.explode({ id: 1, owner: 1, x: 0, y: .1, z: 0 }); return 250 - who.hp; };
+  assert.deepEqual([.5, 1, 2, 3, 5, 6, 6.2].map(d => took(b, d)), [200, 200, 150, 150, 75, 75, 0]); assert.equal(took(a, .5), 80, 'your own does less to you');
 });

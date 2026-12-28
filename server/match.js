@@ -1,6 +1,6 @@
 // One running match: the authoritative world for a lobby.
 import { MAPS } from '../shared/maps.js';
-import { MELEE, NADE, falloff } from '../shared/weapons.js';
+import { MELEE, blast, falloff } from '../shared/weapons.js';
 import { B, DT, newState, spawnState, step, weaponOf, eyeY, lookDir, shotDirs, throwNade, stepNade } from '../shared/sim.js';
 import { raycast, rayPlayer } from '../shared/physics.js';
 import { encodeBody, encodeSnap, F } from '../shared/protocol.js';
@@ -290,9 +290,9 @@ export class Match {
     for (const o of this.players.values()) {
       if (!o.s.alive || (owner && o !== owner && o.team === owner.team && !this.rules.friendlyFire)) continue;
       const dx = o.s.x - g.x, dy = o.s.y + o.s.h / 2 - g.y, dz = o.s.z - g.z, d = Math.hypot(dx, dy, dz) || 0.01;
-      if (d > NADE.radius || raycast(this.map.solids, g.x, g.y + 0.05, g.z, dx / d, dy / d, dz / d, d)) continue;
-      const k = 1 - Math.max(0, d - 1) / (NADE.radius - 1);
-      if (!this.rules.headOnly) this.damage(o, owner, Math.round(NADE.dmg * k * (o === owner ? 0.4 : 1)), 'Frag');
+      const near = Math.hypot(dx, Math.max(0, o.s.y - g.y, g.y - o.s.y - o.s.h), dz), dmg = blast(near); // measured to the closest part of the body
+      if (!dmg || raycast(this.map.solids, g.x, g.y + 0.05, g.z, dx / d, dy / d, dz / d, d)) continue;
+      if (!this.rules.headOnly) this.damage(o, owner, Math.round(dmg * (o === owner ? 0.4 : 1)), 'Frag');
     }
   }
 

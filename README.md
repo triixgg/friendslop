@@ -65,7 +65,8 @@ Team Alpha and Team Bravo. The host can set each team's color in the lobby; suit
 ## Gunplay
 
 - Hip fire is accurate for everything but the shotgun and the sniper, even while moving or jumping. The sniper only shoots straight when you are scoped in **and** standing still; a red ring in the scope shows how far it can stray. Aiming adds zoom and removes the last bit of spread.
-- There is no visual recoil: the gun stays put when it fires, and shots always go to the centre of the screen.
+- The gun gives a tiny bounce with each shot. It is only for looks: the sight stays on the target and shots always go to the centre of the screen.
+- A grenade does 200 damage within 1 m, 150 at 2 to 3 m and 75 from 5 m out to 6 m, where it stops. Your own does 40% of that to you.
 - Every gun except the sniper can use iron sights, a holo or a red dot. Pick them under your loadout, even mid-match.
 - The ARX-250 carries two 30-round magazines clamped together. Changing to the second takes 0.4 s; once both are used, a full reload takes 1.2 s. The small number beside your ammo is what is left in the other one.
 - The view climbs gently as you fire and settles into a sway you can learn. Pull down to hold it.

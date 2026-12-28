@@ -120,9 +120,9 @@ export class Game {
   hurt(m) { sfx.hurt(); this.hud.hurt(m, m.from ? Math.atan2(-(m.from[0] - this.s.x), -(m.from[1] - this.s.z)) - input.yaw : null); }
 
   onFire({ w, spread, seq, yaw, pitch, n }) {
-    sfx.shot(w.id); this.sinceShot = 0; this.flashT = .035;
+    sfx.shot(w.id); this.sinceShot = 0; this.flashT = .035; this.jolt = Math.min(1.5, .75 + w.kick[0] * .3);
     this.eject();
-    // Recoil is a gentle, learnable climb of the view. The gun itself never moves when it fires.
+    // Recoil is a gentle, learnable climb of the view. The gun itself only gives a small bounce, see drawGun.
     const [up, side] = w.kick, ease = .8 - this.s.ads * .22 - (this.s.h < 1.4 ? .12 : 0);
     // Climbs first, then settles into a slow left-right sway that can be learned.
     this.recPend += up * CLIMB * RAD * ease * (w.auto ? (n < 4 ? 1.15 : n < 12 ? .9 : .55) : 1);
@@ -259,8 +259,10 @@ export class Game {
     // Hands full: the gun drops out of view before the bomb comes up
     const full = this.job ? 1 : 0; this.stow = (this.stow ?? 0) + (full - (this.stow ?? 0)) * damp(full ? 13 : 10, dt); const stowed = this.stow > .75 || this.hands && this.kneel > .3;
     this.nadeOut = !!s.hold || (this.toss ?? 0) > .45; const g = this.guns[w.id]; this.guns.forEach(x => { x.visible = x === g && !stowed && !this.nadeOut; }); if (!alive) { this.frag.visible = false; return; }
-    // The gun is fixed to the view: turning never moves it. Only running, sliding, landing and reloading do.
+    // The gun is fixed to the view: turning never moves it. Only running, sliding, landing, reloading and a small bounce per shot do.
     const a = s.ads * s.ads * (3 - 2 * s.ads), free = 1 - a;
+    // Each shot knocks it straight back and it springs home. Aiming, it slides along the line of sight only, so the sight never leaves the target.
+    this.jolt = (this.jolt ?? 0) * Math.exp(-dt * 17); this.bounce = (this.bounce ?? 0) + (this.jolt - (this.bounce ?? 0)) * damp(70, dt); const hop = this.bounce;
     this.swing = Math.max(0, (this.swing ?? 0) - dt * 3.4); this.toss = Math.max(0, (this.toss ?? 0) - dt * 3.2);
     const bob = settings.bob * free * (s.ground && !s.slide ? Math.min(1, speed / 8) : 0), re = s.reload > 0 ? Math.sin(Math.min(1, (1 - s.reload / reloadTime(s, w)) * 1.02) * Math.PI) : 0, low = (s.sw / w.draw) * .3 + (s.mantle ? .16 : 0) + this.stow * .6 + Math.sin(this.toss * Math.PI) * .25, sw = Math.sin(this.swing * Math.PI);
     if (this.wasReload && !s.reload && !s.sw) { if (this.wasQuick) this.second = !this.second; else sfx.ready(); } this.wasReload = s.reload > 0; const quick = this.wasQuick = s.reload > 0 && quickSwap(s, w);
@@ -270,8 +272,8 @@ export class Game {
     const hurry = !busy && !s.slide && s.h > 1.5 && speed > 6.1 * this.ctx.speed * w.move ? 1 : 0; this.carry = (this.carry ?? 0) + (hurry - (this.carry ?? 0)) * damp(busy ? 34 : 9, dt);
     this.glide = (this.glide ?? 0) + ((s.slide ? 1 : 0) - (this.glide ?? 0)) * damp(9, dt); this.lift = (this.lift ?? 0) + ((s.ground ? 0 : Math.max(-.07, Math.min(.07, -s.vy * .011))) - (this.lift ?? 0)) * damp(9, dt);
     const up = this.carry * this.carry * (3 - 2 * this.carry) * free, gl = this.glide * free;
-    this.rig.position.set(up * .05 + gl * .03 + lerp(HIP[0], 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16 + (quick ? re * .03 : 0), -g.userData.sight - (w.slot ? .07 : HIP[1]) * free - Math.abs(Math.cos(this.bobT)) * .014 * bob - low + re * (quick ? .045 : -.1) - this.dip * .45 * free + this.lift * free - up * .13 - gl * .03 - (w.scope ? .03 * free : 0), (g.userData.hipZ ??= w.slot ? -.46 : (g.userData.aimZ ?? -.2) + HIP[2]) * free + (g.userData.aimZ ?? -.42) * a - sw * .2 - up * .1 - (w.scope ? .13 * free : 0));
-    this.rig.rotation.set(-re * (quick ? -.2 : .5) - low * 1.2 + up * .5 + this.lift * 1.2 * free, sw * .7 + up * .3, gl * .1 + up * .12 + re * (quick ? -.85 : .5));
+    this.rig.position.set(up * .05 + gl * .03 + lerp(HIP[0], 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16 + (quick ? re * .03 : 0), -g.userData.sight - (w.slot ? .07 : HIP[1]) * free - Math.abs(Math.cos(this.bobT)) * .014 * bob - low + re * (quick ? .045 : -.1) - this.dip * .45 * free + this.lift * free - up * .13 - gl * .03 - (w.scope ? .03 * free : 0) + hop * .003 * free, (g.userData.hipZ ??= w.slot ? -.46 : (g.userData.aimZ ?? -.2) + HIP[2]) * free + (g.userData.aimZ ?? -.42) * a - sw * .2 - up * .1 - (w.scope ? .13 * free : 0) + hop * lerp(.02, .009, a));
+    this.rig.rotation.set(-re * (quick ? -.2 : .5) - low * 1.2 + up * .5 + this.lift * 1.2 * free + hop * .022 * free, sw * .7 + up * .3, gl * .1 + up * .12 + re * (quick ? -.85 : .5));
     // Grenade out: held up in front, drawn back beside your head as it cooks, then swung through the throw with the hand empty
     this.frag.visible = !!s.hold && !stowed; this.pull = (this.pull ?? 0) + ((s.cook ? 1 : 0) - (this.pull ?? 0)) * damp(s.cook ? 11 : 20, dt);
     if (this.nadeOut) { const p = this.pull, go = s.hold ? 0 : 1 - (this.toss - .45) / .55, down = s.hold ? s.sw / NADE.draw : 0; this.frag.children[0].visible = !s.cook; this.frag.children[1].visible = !!s.cook; this.rig.position.set(lerp(.1, .155, p) - go * .13 + up * .02, lerp(-.115, -.075, p) - down * .2 - go * .1 + Math.sin(this.bobT) * .006 * bob - this.stow * .5, lerp(-.36, -.33, p) - go * .2); this.rig.rotation.set(lerp(-.1, .3, p) - go * 1.1, lerp(.25, .05, p), lerp(-.12, -.3, p)); }

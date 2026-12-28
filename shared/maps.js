@@ -60,7 +60,7 @@ function floodgate() {
   b.box(-2.2, -1.9, 0.35, 1.35, 0.9, 3.4, steel, 'metal');
   b.box(-2.2, 2.2, 0, 0.35, 4, 4.8, steel, 'metal');
   // Pump house
-  b.wallX(9, 8, 20, 0, 6.4, brick, [[9.6, 11.6, 0, 2.5], [13, 15.5, 1, 2.3], [17, 18.6, 1, 2.3], [11, 13, 3.25, 5.6], [15.5, 18, 4.15, 5.5]]);
+  b.wallX(9, 8, 20, 0, 6.4, brick, [[9.6, 11.6, 0, 2.5], [13, 15.5, 1, 2.3], [17, 18.6, 1, 2.3], [11.6, 13, 3.25, 5.6], [15.5, 18, 4.15, 5.5]]);
   b.wallX(19, 8, 20, 0, 6.4, brick, [[11, 14, 4.3, 5.4]]);
   b.wallZ(8, 9.15, 18.85, 0, 6.4, brick, [[13, 15, 0, 2.5], [10.5, 12, 4.15, 5.5]]);
   b.wallZ(20, 9.15, 18.85, 0, 6.4, brick, [[10.4, 12.4, 0, 2.5], [13.5, 15.5, 4.15, 5.5]]);
@@ -177,15 +177,15 @@ function saltmarket() {
   b.wallZ(8, 12.65, 25.35, 0, 6.8, rose, [[15, 17.4, 0, 2.6], [19.5, 22, 4.3, 5.7]], 'plaster');
   b.wallZ(24, 12.65, 25.35, 0, 6.8, rose, [[14.5, 16.7, 4.3, 5.7], [18.5, 21, 0, 2.6]], 'plaster');
   b.box(8.15, 23.85, 3.15, 3.4, 12.65, 17, timber, 'wood'); b.box(17, 23.85, 3.15, 3.4, 17, 25.35, timber, 'wood');
-  b.ramp(10, 17, 0, 3.4, 23.2, 25.3, '+x', timber, 'wood');
+  b.ramp(10, 17, 0, 3.4, 21.2, 23.3, '+x', timber, 'wood');
   b.box(7.7, 24.3, 6.8, 7.05, 12.1, 19, brick, 'roof');
-  b.box(10.5, 21.5, 3.15, 3.4, 10.9, 12.35, dark, 'metal'); b.box(10.5, 21.5, 3.4, 4.2, 10.9, 11.05, dark, 'metal'); b.ramp(21.5, 28.5, 0, 3.4, 10.9, 12.35, '-x', dark, 'metal');
-  for (const x of [10.6, 15.85, 21.1]) b.box(x, x + 0.3, 0, 3.15, 11, 11.3, dark, 'metal');
+  b.box(10.5, 23.2, 3.15, 3.4, 10.9, 12.35, dark, 'metal'); b.box(10.5, 23.2, 3.4, 4.2, 10.9, 11.05, dark, 'metal'); b.ramp(23.2, 30.2, 0, 3.4, 10.9, 12.35, '-x', dark, 'metal');
+  for (const x of [10.6, 15.85, 22.9]) b.box(x, x + 0.3, 0, 3.15, 11, 11.3, dark, 'metal');
   b.box(12, 15, 0, 1.1, 18.6, 19.8, timber, 'wood'); b.box(19.6, 21, 0, 1.3, 15, 16.4, sun, 'crate'); b.box(19.8, 21.2, 3.4, 4.6, 19.6, 21, sea, 'crate'); b.box(16.8, 17.2, 0, 3.15, 20.8, 21.2, cream, 'concrete');
   // Customs house: one big room and a roof you can hold
   b.wallX(14, -26, -13, 0, 3.2, sand, [[-24, -21.8, 0, 2.5], [-19.5, -16.4, 1, 2.3]], 'plaster');
-  b.wallX(25, -26, -13, 0, 3.2, sand, [[-23.4, -20.6, 1, 2.3], [-17, -14.8, 0, 2.5]], 'plaster');
-  b.wallZ(-26, 14.15, 24.85, 0, 3.2, sand, [[18, 20.2, 0, 2.5]], 'plaster');
+  b.wallX(25, -26, -13, 0, 3.2, sand, [[-17, -14.8, 0, 2.5]], 'plaster');
+  b.wallZ(-26, 14.15, 24.85, 0, 3.2, sand, [[15.2, 17, 1, 2.3], [18, 20.2, 0, 2.5]], 'plaster');
   b.wallZ(-13, 14.15, 24.85, 0, 3.2, sand, [[16.4, 18.6, 0, 2.5], [21, 23, 1, 2.3]], 'plaster');
   b.box(-26.3, -12.7, 3.2, 3.45, 13.7, 25.3, stone, 'paving'); b.box(-26.3, -12.7, 3.45, 4.2, 13.7, 13.9, sand, 'plaster'); b.box(-26.3, -26.1, 3.45, 4.2, 13.9, 22, sand, 'plaster');
   b.ramp(-26, -19, 0, 3.45, 25.3, 27.2, '+x', stone, 'concrete');
@@ -232,11 +232,12 @@ function switchyard() {
   const truck = (x, z, c) => { b.box(x, x + 5, .5, 2.7, z, z + 2.3, c, 'container'); b.box(x + 5.1, x + 6.9, .35, 2.3, z + .1, z + 2.2, cream, 'plate'); b.box(x + 6.9, x + 7.7, .35, 1.3, z + .15, z + 2.15, cream, 'plate'); for (const X of [x + .4, x + 3.6, x + 5.6]) b.box(X, X + 1, 0, .5, z + .1, z + 2.2, 0x22272b, 'plate'); };
 
   /** A building with `n` floors, stairs and windows. Stairs climb back and forth in two lanes along the side `back` (-1 north, 1 south).
+      The stairs stand clear of that wall, so they never block a door or window in it; 1.55 m also lines them up with the grid bots walk on.
       doors: middles of the ground floor doors, by side · blind: sides without windows */
   const tower = (x0, x1, z0, z1, n, c, tex, back, doors, blind = '') => {
-    const F = 3.2, T = .25, xs = Math.ceil(x0 + .8) + .5, xe = xs + 6, W = 1.7, lane = i => back < 0 ? [z0 + .15 + i * W, z0 + .15 + (i + 1) * W] : [z1 - .15 - (i + 1) * W, z1 - .15 - i * W];
+    const F = 3.2, T = .25, xs = Math.ceil(x0 + .8) + .5, xe = xs + 6, W = 1.7, off = 1.55, lane = i => back < 0 ? [z0 + off + i * W, z0 + off + (i + 1) * W] : [z1 - off - (i + 1) * W, z1 - off - i * W];
     for (let k = 0; k < n; k++) {
-      const y0 = k * F, y1 = y0 + F - T; if (k) { const [a, d] = lane((k - 1) % 2); for (const q of [[x0, x1, z0, a], [x0, x1, d, z1], [x0, xs, a, d], [xe, x1, a, d]]) if (q[3] - q[2] > .01) b.box(q[0], q[1], y0 - T, y0, q[2], q[3], timber, 'wood'); const edge = back < 0 ? d : a; b.box(xs, xe, y0, y0 + .9, edge - .04, edge + .04, dark, 'metal'); }
+      const y0 = k * F, y1 = y0 + F - T; if (k) { const [a, d] = lane((k - 1) % 2); for (const q of [[x0, x1, z0, a], [x0, x1, d, z1], [x0, xs, a, d], [xe, x1, a, d]]) if (q[3] - q[2] > .01) b.box(q[0], q[1], y0 - T, y0, q[2], q[3], timber, 'wood'); for (const edge of [a, d]) b.box(xs, xe, y0, y0 + .9, edge - .04, edge + .04, dark, 'metal'); }
       const holes = (side, a0, a1) => { const out = k ? [] : (doors[side] ?? []).map(m => [m - 1.2, m + 1.2, 0, 2.5]); if (!blind.includes(side)) { const m = Math.max(1, Math.floor((a1 - a0 - 1) / 3)); for (let i = 0; i < m; i++) { const at = a0 + (a1 - a0) * (i + .5) / m; if (!out.some(o => at + 1.2 > o[0] && at - 1.2 < o[1])) out.push([at - .95, at + .95, y0 + .95, y0 + 2.35]); } } return out.map(o => o[2] ? o : [o[0], o[1], y0, y0 + 2.5]); };
       b.wallX(z0 + .15, x0, x1, y0, y1, c, holes('n', x0, x1), tex); b.wallX(z1 - .15, x0, x1, y0, y1, c, holes('s', x0, x1), tex); b.wallZ(x0 + .15, z0 + .3, z1 - .3, y0, y1, c, holes('w', z0 + .3, z1 - .3), tex); b.wallZ(x1 - .15, z0 + .3, z1 - .3, y0, y1, c, holes('e', z0 + .3, z1 - .3), tex);
       if (k < n - 1) { const [a, d] = lane(k % 2); b.ramp(xs, xe, y0, y0 + F, a, d, k % 2 ? '-x' : '+x', timber, 'wood'); }
@@ -251,7 +252,7 @@ function switchyard() {
   const cuts = [[-35.9, -32.5], [-8, -4.6], [20.7, 24], [51.3, 53.7]]; slab(-62, 54, 12, 32, 0, 0xa79c8b, 'concrete'); { let x = -62; for (const [a, d] of [...cuts, [54, 54]]) { b.box(x, a, -4, 0, 32, 41, 0xa79c8b, 'concrete'); b.box(x, a, SUNK, -.02, 41, 41.15, brick, 'brick'); b.box(x, a, -.02, .1, 40.8, 41.2, stone, 'concrete'); x = d; } }
   for (const [a, d] of cuts) b.ramp(a, d, SUNK, 0, 32, 41, '-z', stone, 'concrete');
   slab(-62, 24, 41, 68, SUNK, 0xb5a78d, 'concrete'); slab(-62, 24, 68, 89, SUNK, 0xa99a86, 'cobble'); slab(24, 54, 41, 89, SUNK, 0xb3a890, 'concrete');
-  for (const [x0, x1] of [[-35.4, -32.4], [-12.4, -8.9], [19.2, 22.8], [50.9, 53.6]]) b.ramp(x0, x1, MARKET, HILL, -41, -32, '-z', stone, 'concrete');
+  for (const [x0, x1] of [[-32.6, -29.6], [-12.4, -8.9], [19.2, 22.8], [50.9, 53.6]]) b.ramp(x0, x1, MARKET, HILL, -41, -32, '-z', stone, 'concrete');
   b.box(-62, 54, MARKET, HILL - .02, -41, -40.85, brick, 'brick'); b.box(-62, 54, 0, MARKET - .02, -12, -11.9, brick, 'brick');
   // Both yards climb with the town
   for (const [x0, x1] of [[-79, -62], [54, 79]]) { slab(x0, x1, -89, -50, HILL, stone, 'paving'); b.ramp(x0, x1, MARKET, HILL, -50, -40, '-z', stone, 'cobble'); slab(x0, x1, -40, -21, MARKET, stone, 'paving'); b.ramp(x0, x1, 0, MARKET, -21, -13, '-z', stone, 'cobble'); slab(x0, x1, -13, 41, 0, stone, 'paving'); b.ramp(x0, x1, SUNK, 0, 41, 51, '-z', stone, 'cobble'); slab(x0, x1, 51, 89, SUNK, stone, 'paving'); }
@@ -270,7 +271,7 @@ function switchyard() {
   north();
   // Goods office: one floor, a corridor straight through, a flat roof you can climb to
   b.wallX(-34, -62, -42, 0, 3.2, sand, [[-59, -56.6, 0, 2.5], [-52.5, -50, 1, 2.3], [-47, -44.6, 0, 2.5]], 'plaster'); b.wallX(-12, -62, -42, 0, 3.2, sand, [[-58, -55.5, 1, 2.3], [-53, -50.4, 0, 2.5], [-47, -44.5, 1, 2.3]], 'plaster');
-  b.wallZ(-62, -33.85, -12.15, 0, 3.2, sand, [[-29, -26.6, 0, 2.5], [-20, -17.6, 1, 2.3]], 'plaster'); b.wallZ(-42, -33.85, -12.15, 0, 3.2, sand, [[-30, -27.5, 1, 2.3], [-23, -20.5, 0, 2.5]], 'plaster');
+  b.wallZ(-62, -33.85, -12.15, 0, 3.2, sand, [[-29, -26.6, 0, 2.5], [-20, -17.6, 1, 2.3]], 'plaster'); b.wallZ(-42, -33.85, -12.15, 0, 3.2, sand, [[-23, -20.5, 0, 2.5], [-18, -15.5, 1, 2.3]], 'plaster');
   b.wallX(-23, -61.85, -42.15, 0, 3.2, cream, [[-57, -54.4, 0, 2.5], [-49, -46.4, 0, 2.5]], 'plaster');
   b.box(-62.3, -41.7, 3.2, 3.45, -34.3, -11.7, stone, 'paving'); b.box(-62.3, -41.7, 3.45, 4.2, -11.9, -11.7, sand, 'plaster'); b.box(-62.3, -62.1, 3.45, 4.2, -34.3, -11.9, sand, 'plaster'); b.box(-60, -41.7, 3.45, 4.2, -34.3, -34.1, sand, 'plaster');
   b.ramp(-41.7, -40.2, 0, 3.45, -33, -26, '-z', stone); b.box(-41.7, -40.2, 0, 3.45, -34.3, -33, stone, 'concrete'); crate(-52, -20, 1.3, rust, 3.45); crate(-50, -28, 1.2, sea, 3.45);
@@ -285,9 +286,9 @@ function switchyard() {
 
   // Signal house, solid, and the canteen next to it with a roof over site A
   mass(-6, 5.7, -34, -12, 7.2, cream); b.box(-4.5, 4.2, 7.2, 7.5, -32, -14, brick, 'roof');
-  b.wallX(-34, 6, 18, 0, 3.2, sand, [[8, 10.6, 0, 2.5], [13, 15.6, 1, 2.3]], 'plaster'); b.wallX(-14, 6, 18, 0, 3.2, sand, [[8.4, 11, 1, 2.3], [13.6, 16.2, 0, 2.5]], 'plaster'); b.wallZ(18, -33.85, -14.15, 0, 3.2, sand, [[-30.5, -28, 1, 2.3], [-25, -22.4, 0, 2.5], [-19, -16.6, 1, 2.3]], 'plaster'); b.box(5.7, 6, 0, 3.2, -34, -14, sand, 'plaster');
+  b.wallX(-34, 6, 18, 0, 3.2, sand, [[8, 10.6, 0, 2.5], [13, 15.6, 1, 2.3]], 'plaster'); b.wallX(-14, 6, 18, 0, 3.2, sand, [[14.9, 17.5, 0, 2.5]], 'plaster'); b.wallZ(18, -33.85, -14.15, 0, 3.2, sand, [[-30.5, -28, 1, 2.3], [-25, -22.4, 0, 2.5], [-19, -16.6, 1, 2.3]], 'plaster'); b.box(5.7, 6, 0, 3.2, -34, -14, sand, 'plaster');
   b.box(5.7, 18.3, 3.2, 3.45, -34.3, -13.7, stone, 'paving'); b.box(18.1, 18.3, 3.45, 4.2, -34.3, -13.7, sand, 'plaster'); b.box(9.5, 18.1, 3.45, 4.2, -34.3, -34.1, sand, 'plaster');
-  b.ramp(9, 16, 0, 3.45, -13.7, -12.1, '-x', stone); b.box(5.7, 9, 0, 3.45, -13.7, -12.1, stone, 'concrete'); b.box(8, 14, 0, 1.05, -27.4, -26.4, timber, 'wood'); crate(12, -21, 1.25, sea); crate(12, -24, 1.3, rust, 3.45);
+  b.ramp(7.3, 14.3, 0, 3.45, -13.7, -12.1, '-x', stone); b.box(5.7, 7.3, 0, 3.45, -13.7, -12.1, stone, 'concrete'); b.box(8, 14, 0, 1.05, -27.4, -26.4, timber, 'wood'); crate(12, -21, 1.25, sea); crate(12, -24, 1.3, rust, 3.45);
 
   // ---- South half, by the warehouses
   south();
@@ -303,7 +304,7 @@ function switchyard() {
   can(-15, -12.4, 20.5, 26, sea); crate(-24, 29, 1.4, rust); crate(-22.6, 29.3, 1.1, sun); crate(-33, 30, 1.3, moss); crate(-30, 13.4, 1.2, navy, 3.4);
 
   // Workshop by site B: workbenches inside, a roof over the yard
-  b.wallX(14, -2, 18, 0, 3.2, slate, [[2, 4.6, 0, 2.5], [9, 11.6, 1, 2.3]], 'plaster'); b.wallX(34, -2, 18, 0, 3.2, slate, [[1, 3.6, 1, 2.3], [12.6, 15.4, 0, 2.5]], 'plaster'); b.wallZ(-2, 14.15, 33.85, 0, 3.2, slate, [[18, 20.6, 0, 2.5], [27, 29.6, 1, 2.3]], 'plaster'); b.wallZ(18, 14.15, 33.85, 0, 3.2, slate, [[17, 19.4, 1, 2.3], [22, 24.8, 0, 2.5], [28, 30.4, 1, 2.3]], 'plaster');
+  b.wallX(14, -2, 18, 0, 3.2, slate, [[2, 4.6, 0, 2.5], [9, 11.6, 1, 2.3]], 'plaster'); b.wallX(34, -2, 18, 0, 3.2, slate, [[9.8, 11.9, 1, 2.3], [12.6, 15.4, 0, 2.5]], 'plaster'); b.wallZ(-2, 14.15, 33.85, 0, 3.2, slate, [[18, 20.6, 0, 2.5], [27, 29.6, 1, 2.3]], 'plaster'); b.wallZ(18, 14.15, 33.85, 0, 3.2, slate, [[17, 19.4, 1, 2.3], [22, 24.8, 0, 2.5], [28, 30.4, 1, 2.3]], 'plaster');
   b.box(-2.3, 18.3, 3.2, 3.45, 13.7, 34.3, stone, 'paving'); b.box(18.1, 18.3, 3.45, 4.2, 13.7, 34.3, slate, 'plaster'); b.box(-2.3, 18.1, 3.45, 4.2, 13.7, 13.9, slate, 'plaster'); b.ramp(0, 7, 0, 3.45, 34.3, 36, '+x', stone); b.box(7, 9.4, 0, 3.45, 34.3, 36, stone, 'concrete');
   b.box(3, 8, 0, 1, 23, 24.2, timber, 'wood'); b.box(10, 15, 0, 1, 27, 28.2, timber, 'wood'); crate(13, 18, 1.3, sun); crate(0, 31, 1.2, rust); crate(11, 22, 1.3, navy, 3.45);
 
@@ -330,7 +331,7 @@ function switchyard() {
   b.box(-58.4, -35.6, 6.8, 7.05, -40.4, -19.6, slate, 'roof'); boxcar(-54, -42, -36.2, moss); boxcar(-51, -39, -26.2, rust);
   b.ramp(-57.6, -50.6, 0, 3.4, -31.2, -29.2, '+x', dark, 'metal'); b.box(-50.6, -36.15, 3.15, 3.4, -31.2, -29.2, dark, 'metal'); for (const x of [-49.6, -43.4, -37.2]) b.box(x, x + .3, 0, 3.15, -30.4, -30.1, dark, 'metal'); crate(-45.6, -31, 1.1, sun, 3.4); crate(-40, -39.4, 1.3, navy); crate(-56.6, -22, 1.2, sea); b.box(-47, -43, 0, 1, -21.4, -20.4, timber, 'wood');
   // Water tower square
-  for (const x of [-24.4, -19.8]) for (const z of [-32.2, -27.6]) b.box(x, x + .45, 0, 5, z, z + .45, dark, 'metal'); b.box(-25, -18.8, 5, 8.6, -32.8, -26.5, sea, 'plate'); b.box(-23, -20.8, 0, 2.2, -30.6, -28.4, stone, 'concrete'); hedge(-31, -26, -38, -36.6); hedge(-18, -13, -24, -22.6); hedge(-30.4, -29, -27, -21.4); low(-18, -13, -36, -35.4); crate(-27, -33, 1.3, sun); crate(-15, -30, 1.4, rust); b.box(-26, -23.4, 0, .5, -23.4, -22.6, timber, 'wood');
+  for (const x of [-24.4, -19.8]) for (const z of [-32.2, -27.6]) b.box(x, x + .45, 0, 5, z, z + .45, dark, 'metal'); b.box(-25, -18.8, 5, 8.6, -32.8, -26.5, sea, 'plate'); b.box(-23, -20.8, 0, 2.2, -30.6, -28.4, stone, 'concrete'); hedge(-29.4, -24.4, -38, -36.6); hedge(-18, -13, -24, -22.6); hedge(-30.4, -29, -27, -21.4); low(-18, -13, -36, -35.4); crate(-27, -33, 1.3, sun); crate(-15, -30, 1.4, rust); b.box(-26, -23.4, 0, .5, -23.4, -22.6, timber, 'wood');
   // Market hall: a roof on columns over rows of stalls
   b.box(-8.4, 18.4, 4.6, 4.9, -40.4, -18.6, brick, 'roof'); for (const x of [-8, -1.6, 4.8, 11.2, 17.5]) for (const z of [-40, -19.5]) b.box(x, x + .5, 0, 4.6, z, z + .5, cream, 'concrete'); mass(1, 9, -32, -27, 3, cream); b.box(.8, 9.2, 3, 3.15, -32.2, -26.8, sea, 'wood'); mass(-6, -3, -31.4, -28.4, 2.7, sand); b.box(12, 16, 0, 1.05, -30, -29, timber, 'wood');
   for (const [x, z, c] of [[-5.4, -37.4, sun], [1.6, -37.4, rust], [9.6, -37.4, sea], [-5.2, -23.4, moss], [3.4, -23.4, sun], [11.4, -23.4, rust]]) stall(x, z, c); crate(15.6, -34, 1.2, sun); crate(-1.4, -26, 1.2, navy); truck(-7, -16.4, sea); crate(20.4, -27, 1.4, moss); can(20, 22.6, -21, -15, rust);
@@ -377,7 +378,7 @@ function switchyard() {
   can(27, 29.6, 21, 27, rust); can(27, 29.6, 36, 42, sea); can(27, 29.6, 36, 42, sun, 2.6); can(33, 39, 42.6, 45.2, navy); can(41, 43.6, 24, 30, moss); can(41, 47, 36.6, 39.2, rust); can(41, 47, 36.6, 39.2, sea, 2.6); crate(33, 27, 1.4, sun); crate(34.5, 27.4, 1.1, rust); crate(37, 35, 1.4, moss); crate(30.2, 32, 1.3, navy); low(34, 38, 23, 23.6); crate(44.2, 27, 1.3, sun); crate(48, 32, 1.4, rust); crate(48.2, 33.5, 1.1, sea); b.box(47, 51, 0, 1.15, 42, 43, timber, 'wood');
 
   // The wall between the city and the defenders, with seven gates
-  centre(); b.move(0, HILL); b.wallZ(54, -80, -50, 0, 4.2, brick, [[-71, -67, 0, 3.2], [-60.4, -56.4, 0, 3]], 'brick', .3); b.wallZ(54, -50, -41, 0, 5.6, brick, [], 'brick', .3); b.box(53.7, 54.3, -3, 0, -50, -41, brick, 'brick'); market(); b.wallZ(54, -41, -12, 0, 5.6, brick, [[-34, -30.4, 0, 3]], 'brick', .3); b.box(53.7, 54.3, -2, 0, -21, -12, brick, 'brick');
+  centre(); b.move(0, HILL); b.wallZ(54, -80, -50, 0, 4.2, brick, [[-71, -67, 0, 3.2], [-60.4, -56.4, 0, 3]], 'brick', .3); b.wallZ(54, -50, -41, 0, 5.6, brick, [], 'brick', .3); b.box(53.7, 54.3, -3, 0, -50, -41, brick, 'brick'); market(); b.wallZ(54, -41, -12, 0, 5.6, brick, [[-31.6, -28.2, 0, 3]], 'brick', .3); b.box(53.7, 54.3, -2, 0, -21, -12, brick, 'brick');
   centre(); b.wallZ(54, -12, 41, 0, 5.6, brick, [[-5, 5, 0, 3.6], [26, 29.6, 0, 3]], 'brick', .3); b.move(0, SUNK); b.wallZ(54, 41, 52, 0, 6.4, brick, [], 'brick', .3); b.wallZ(54, 52, 80, 0, 4.2, brick, [[56.4, 60.4, 0, 3], [70, 74, 0, 3.2]], 'brick', .3);
   // The defenders' yard is no racetrack either: two cross walls and blocks to walk round
   market(); b.wallX(-38, 54.3, 78, 0, 4.6, brick, [[56.4, 60.2, 0, 3]]); mass(62, 70, -35, -23, 6.2, sand); crate(73, -30, 1.4, rust); can(56, 58.6, -28, -22, rust);
