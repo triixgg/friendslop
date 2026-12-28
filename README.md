@@ -1,7 +1,7 @@
 # friendslop
 
 A fast arena FPS for private lobbies, 1v1 up to 4v4, that runs in the browser. Friends open a link and play.
-The maps, most sounds and most weapons are generated in code. Model files are credited below.
+The maps and most sounds are generated in code. Model, texture and sound files are credited below.
 
 ## Run it
 
@@ -32,7 +32,19 @@ Serve it over HTTPS when it isn't localhost. Browsers limit the invite-copy butt
 
 ## Maps
 
-Saltmarket is the big one, for 3v3 and 4v4. The others suit smaller teams. If a computer struggles, set **Map detail** to Low in the video settings.
+Saltmarket is the big one for team fights and rounds, for 3v3 and 4v4. The others suit smaller teams. Switchyard is used for search and destroy only: a hill town with site A at the top, site B 8 m lower at the other end, about 20 seconds between them, and two- and three-storey houses with windows over both.
+
+The host picks **day or night** in the match settings. Night has moonlight, lit windows and lamps; it looks the same to everyone in the match.
+
+**Graphics quality** (video settings) has three steps. High adds contact shadows, glow and reflections. Medium drops the contact shadows. Low keeps the same walls and cover and is much lighter; it applies from the next match. **Automatic resolution** draws a little smaller when a computer can't keep up.
+
+## Search and destroy
+
+One attacker starts with the bomb and has two minutes to plant it on A or B (hold `F` inside the painted area). Once it's planted, the defenders have 40 seconds to defuse it. If time runs out before a plant, the defenders win the round. Kills still refill your health, but there are no respawns until the next round. Bots can plant and defuse.
+
+## Teams
+
+Team Alpha and Team Bravo. The host can set each team's color in the lobby; suits, the scoreboard and the markers all follow.
 
 ## Health and damage
 
@@ -42,7 +54,7 @@ Saltmarket is the big one, for 3v3 and 4v4. The others suit smaller teams. If a 
 
 ## Gunplay
 
-- Hip fire is accurate for everything but the shotgun and the sniper, even while moving or jumping. Aiming adds zoom and removes the last bit of spread.
+- Hip fire is accurate for everything but the shotgun and the sniper, even while moving or jumping. The sniper only shoots straight when you are scoped in **and** standing still; a red ring in the scope shows how far it can stray. Aiming adds zoom and removes the last bit of spread.
 - There is no visual recoil: the gun stays put when it fires, and shots always go to the centre of the screen.
 - Every gun except the sniper can use iron sights, a holo or a red dot. Pick them under your loadout, even mid-match.
 - The view climbs gently as you fire and settles into a sway you can learn. Pull down to hold it.
@@ -53,11 +65,13 @@ Saltmarket is the big one, for 3v3 and 4v4. The others suit smaller teams. If a 
 | Change this | Here |
 | --- | --- |
 | Gun stats | `shared/weapons.js` |
-| Gun model files | `client/gunmodels.js` |
+| Gun model files | `client/gunmodels.js`, `scripts/prepare-gun.js`, `scripts/prepare-pistol.js` |
 | Movement feel | `MOVE` in `shared/sim.js` |
-| Maps | `shared/maps.js` (layout), `client/dressing.js` (detail), `client/surfaces.js` (textures) |
+| Maps | `shared/maps.js` (layout), `client/dressing.js` (detail), `client/arena.js` (windows, roofs, murals, stadium), `client/surfaces.js` (materials) |
+| Light, sky and screen effects | `client/world.js`, `client/sky.js`, `client/post.js` |
+| Pictures in `client/assets/tex` | `scripts/prepare-textures.py`, `scripts/prepare-sky.py`, `scripts/prepare-mural.js` |
 | Player model and poses | `client/character.js`, `scripts/prepare-runner.js` |
-| Sounds | `client/synth.js`; `node scripts/sound-reel.js out.wav` renders a preview. Hit markers: files in `client/assets`, listed in `client/audio.js` |
+| Sounds | `client/synth.js`; `node scripts/sound-reel.js out.wav` renders a preview. Hit markers: files in `client/assets`, listed in `client/audio.js`. Steps on metal: `scripts/prepare-steps.py` |
 | In-match display | `client/hud.js`, `client/style.css` |
 | Lobby options | `shared/rules.js` |
 | Default keybinds and settings | `client/settings.js` |
@@ -66,6 +80,11 @@ Saltmarket is the big one, for 3v3 and 4v4. The others suit smaller teams. If a 
 
 - Wasp: ["Mp5"](https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608) by [Long Nguyễn](https://sketchfab.com/LongNguyen89), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Realigned, relit, and shown without its iron sights when an optic is fitted; the file itself is unmodified.
 - Players: ["Player model"](https://sketchfab.com/3d-models/player-model-da670d71c2dc4b3387fa67a7c53c1665) by [Just8](https://sketchfab.com/Just8), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Recoloured per team with the red removed, HQ logo added, simplified, and skinned to a skeleton by `scripts/prepare-runner.js`.
+- Kestrel: ["AR15"](https://sketchfab.com/3d-models/ar15-4728f22de29a43a3bc222f8389005ca2) by TORI106, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified, realigned and repacked by `scripts/prepare-gun.js`.
+- Breaker: ["YJ12-3 Tactical Shotgun (Modernized Type 97-2)"](https://sketchfab.com/3d-models/yj12-3-tactical-shotgunmodernized-type-97-2-de4b7fbea19b44dea56573a854b6b569) by SpinningBolt, [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/). Simplified, realigned and repacked. **Non-commercial only:** replace it before making money with this game.
+- Finch: "Glock 19 Gen 6" by AisuruArmy (Sketchfab Standard licence), and a gunshot tagged "SFX Producer". Neither may be passed on as a file, so they are **not in this repository**. Put them in `client/assets/licensed/` as `pistol.glb` and `pistol-shot.wav` (`scripts/prepare-pistol.js` makes the first). Without them the game uses a built-in pistol and sound.
+- Steps on metal: "Footsteps on metal floor" by freesound_community on [Pixabay](https://pixabay.com/sound-effects/), [Pixabay licence](https://pixabay.com/service/license-summary/), cut into single steps.
+- Wall and floor materials: scans from [Poly Haven](https://polyhaven.com) and [ambientCG](https://ambientcg.com), CC0.
 
 ## How the netcode works
 

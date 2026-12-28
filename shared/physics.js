@@ -16,11 +16,22 @@ export function topAt(s, x, z) {
   return s.y0 + (s.y1 - s.y0) * Math.min(1, Math.max(0, f));
 }
 
+// Big maps are looked up by square, so cost depends on what is nearby and not on how big the map is.
+const grids = new WeakMap(), CELL = 4, PAD = 1.5, NONE = [];
+const cellOf = (x, z) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL);
+function gridOf(solids) {
+  let g = grids.get(solids); if (g) return g; grids.set(solids, g = new Map());
+  for (const s of solids) for (let i = Math.floor((s.x0 - PAD) / CELL); i <= Math.floor((s.x1 + PAD) / CELL); i++) for (let k = Math.floor((s.z0 - PAD) / CELL); k <= Math.floor((s.z1 + PAD) / CELL); k++) { const c = i * 4096 + k; if (!g.has(c)) g.set(c, []); g.get(c).push(s); }
+  return g;
+}
+/** Every solid within PAD of a point, in map order. */
+export const nearby = (solids, x, z) => solids.length < 40 ? solids : gridOf(solids).get(cellOf(x, z)) ?? NONE;
+
 export function overlaps(s, x, y, z, h, r = RADIUS) {
   return x + r > s.x0 && x - r < s.x1 && z + r > s.z0 && z - r < s.z1 && y + h > s.y0 && y < topAt(s, x, z) - EPS;
 }
 export function blocked(solids, x, y, z, h, r = RADIUS) {
-  for (const s of solids) if (overlaps(s, x, y, z, h, r)) return true;
+  for (const s of nearby(solids, x, z)) if (overlaps(s, x, y, z, h, r)) return true;
   return false;
 }
 
@@ -31,7 +42,7 @@ export function move(solids, p, dt) {
     if (!d) continue;
     p[axis] += d;
     let top = -Infinity, limit = d > 0 ? Infinity : -Infinity, hit = false;
-    for (const s of solids) {
+    for (const s of nearby(solids, p.x, p.z)) {
       if (!overlaps(s, p.x, p.y, p.z, p.h)) continue;
       hit = true;
       top = Math.max(top, topAt(s, p.x, p.z));
@@ -49,7 +60,7 @@ export function move(solids, p, dt) {
   p.ground = 0;
   let floor = null, best = -Infinity, ceil = Infinity;
   const reach = wasGround && !rising ? STEP : 0;              // stick to stairs and slopes on the way down
-  for (const s of solids) {
+  for (const s of nearby(solids, p.x, p.z)) {
     if (p.x + RADIUS <= s.x0 || p.x - RADIUS >= s.x1 || p.z + RADIUS <= s.z0 || p.z - RADIUS >= s.z1) continue;
     const t = topAt(s, p.x, p.z);
     if (rising) {
@@ -64,7 +75,19 @@ export function move(solids, p, dt) {
 
 /** Nearest solid along a ray, as { t, nx, ny, nz } or null. Clip solids are ignored. */
 export function raycast(solids, ox, oy, oz, dx, dy, dz, max) {
-  let best = null, bestT = max;
+  if (solids.length < 40) return scan(solids, ox, oy, oz, dx, dy, dz, max, null);
+  // Walk the squares the ray crosses and stop once the nearest hit is behind us.
+  const g = gridOf(solids); let i = Math.floor(ox / CELL), k = Math.floor(oz / CELL), t = 0, best = null, bestT = max;
+  const si = dx > 0 ? 1 : -1, sk = dz > 0 ? 1 : -1, di = dx ? CELL / Math.abs(dx) : Infinity, dk = dz ? CELL / Math.abs(dz) : Infinity;
+  let ti = dx ? ((i + (dx > 0)) * CELL - ox) / dx : Infinity, tk = dz ? ((k + (dz > 0)) * CELL - oz) / dz : Infinity;
+  while (t <= bestT) {
+    const l = g.get(i * 4096 + k); if (l) { best = scan(l, ox, oy, oz, dx, dy, dz, bestT, best); if (best) bestT = best.t; }
+    if (ti < tk) { t = ti; ti += di; i += si; } else { t = tk; tk += dk; k += sk; }
+  }
+  return best;
+}
+function scan(solids, ox, oy, oz, dx, dy, dz, max, best) {
+  let bestT = max;
   for (const s of solids) {
     if (s.clip) continue;
     let t0 = 0, t1 = bestT, nx = 0, ny = 0, nz = 0, miss = false;

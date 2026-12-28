@@ -9,8 +9,10 @@ import { buttons, input, setView, view } from './input.js';
 import { settings } from './settings.js';
 import { buildWorld } from './world.js';
 import { gun } from './models.js';
+import { Post } from './post.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { Arms, Character, TEAM_COLORS } from './character.js';
+import { Arms, Character, TEAM_COLORS, setTeamColors } from './character.js';
+import { Objective } from './bomb.js';
 import { Effects } from './effects.js';
 import { sfx, setEar } from './audio.js';
 
@@ -20,17 +22,21 @@ const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
 
 const SOUND = { metal: 'metal', plate: 'metal', container: 'metal', wood: 'wood', crate: 'wood', deck: 'wood', soil: 'soft', plain: 'soft', leaf: 'soft', gravel: 'soft', fabric: 'soft' };
 const CLIMB = .35; // how much of each gun's view climb is used; the picture stays nearly still while firing
+// Where the gun sits before you aim: right of centre, below the sight line, and how far ahead of its aiming spot.
+const HIP = [.105, .045, -.05];
 export class Game {
   constructor(renderer, net, hud, me, rules) {
     Object.assign(this, { renderer, net, hud, me, rules, map: MAPS[rules.map], state: null, info: new Map() });
     this.ctx = { solids: this.map.solids, speed: rules.speed / 100 };
-    this.scene = new THREE.Scene(); this.scene.fog = new THREE.Fog(this.map.sky[1], 50, 190);
-    this.world = buildWorld(this.map); this.scene.add(this.world.root);
-    this.fx = new Effects(this.scene);
-    this.cam = new THREE.PerspectiveCamera(75, 1, 0.05, 700); this.cam.rotation.order = 'YXZ';
+    setTeamColors(rules.color0, rules.color1); this.scene = new THREE.Scene(); 
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .82; renderer.shadowMap.enabled = settings.shadows;
+    this.world = buildWorld(this.map, renderer, rules.time); this.scene.add(this.world.root); { const far = Math.hypot(...this.map.bounds); this.scene.fog = new THREE.Fog(this.world.fog, 30 + far * .6, 260 + far * 4); } if (this.world.env) { this.scene.environment = this.world.env.texture; this.scene.environmentIntensity = this.world.envLevel; }
+    this.post = settings.detail === 'low' ? null : new Post(renderer, { samples: settings.antialias ? 4 : 0, ao: settings.detail === 'high' }); this.squeeze = 1; this.slow = 0;
+    this.fx = new Effects(this.scene); this.goal = rules.mode === 'snd' ? new Objective(this.scene, this.map) : null;
+    this.cam = new THREE.PerspectiveCamera(75, 1, 0.05, 1300); this.cam.rotation.order = 'YXZ';
     // The gun is drawn in its own scene on top, so it never pokes into walls.
     this.gunScene = new THREE.Scene(); { const p = new THREE.PMREMGenerator(renderer); this.env = p.fromScene(new RoomEnvironment(), .03); this.gunScene.environment = this.env.texture; p.dispose(); } this.gunCam = new THREE.PerspectiveCamera(58, 1, 0.01, 10);
-    this.gunScene.add(new THREE.HemisphereLight(0xffffff, 0xb09a80, 1.5)); const l = new THREE.DirectionalLight(this.map.sunColor, 2.2); l.position.set(1, 2, 1); this.gunScene.add(l);
+    const dim = this.world.night ? .5 : 1; this.gunScene.environmentIntensity = dim; this.gunScene.add(new THREE.HemisphereLight(dim < 1 ? 0xbfcdf0 : 0xffffff, 0xb09a80, 1.5 * dim)); const l = new THREE.DirectionalLight(dim < 1 ? 0xc6d6ff : this.map.sunColor, 2.2 * dim); l.position.set(1, 2, 1); this.gunScene.add(l);
     this.pivot = new THREE.Group(); this.rig = new THREE.Group(); this.pivot.add(this.rig); this.gunScene.add(this.pivot);
     this.guns = WEAPONS.map(w => { const g = gun(w.id, settings.sights[w.id]); g.visible = false; this.rig.add(g); return g; });
     this.flash = new THREE.Mesh(new THREE.PlaneGeometry(.2, .2), new THREE.MeshBasicMaterial({ map: this.fx.stars.m.material.map, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); this.flash.visible = false; this.rig.add(this.flash);
@@ -49,9 +55,15 @@ export class Game {
     this.resize();
   }
   resize() {
-    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * settings.renderScale); this.renderer.setSize(w, h);
+    const w = innerWidth, h = innerHeight; this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * settings.renderScale * this.squeeze); this.renderer.setSize(w, h);
     this.renderer.shadowMap.enabled = settings.shadows; this.world.sun.castShadow = settings.shadows; this.world.sun.shadow.needsUpdate = true;
     for (const c of [this.cam, this.gunCam]) { c.aspect = w / h; c.updateProjectionMatrix(); }
+  }
+
+  /** Automatic resolution: when frames keep coming too slowly, draw a little smaller. Only ever steps down, so it can't flicker. */
+  ease(dt) {
+    if (!settings.autoScale || this.squeeze <= .55 || dt > .25 || document.hidden) return; this.slow = Math.max(0, this.slow + (dt > 1 / 55 ? dt : -dt * 2));
+    if (this.slow > 1.6) { this.slow = -1; this.squeeze -= .15; this.resize(); }
   }
 
   // ---- From the server
@@ -85,6 +97,10 @@ export class Game {
       else if (e.e === 'melee' && other && at) sfx.melee([at.x, at.y + 1, at.z]);
       else if (e.e === 'nade') { const [x, y, z, vx, vy, vz, t] = e.g, mesh = new THREE.Mesh(this.nadeGeo, this.nadeMat); this.scene.add(mesh); this.nades.set(e.id, { x, y, z, vx, vy, vz, t, mesh, acc: 0 }); }
       else if (e.e === 'boom') { const n = this.nades.get(e.id); if (n) { this.scene.remove(n.mesh); this.nades.delete(e.id); } this.fx.boom(e.p); sfx.boom(e.p); }
+      else if (e.e === 'bomb') {
+        if (e.k === 'blast') { sfx.blast(e.p); for (const [x, y, z] of [[0, .5, 0], [3, 1, 1], [-3, 1.4, -1], [1, 3, -3], [-1, 2.4, 3]]) this.fx.boom([e.p[0] + x, e.p[1] + y, e.p[2] + z]); }
+        this.goal?.event(e, this.info.get(this.me)?.team, this.info, this.state?.att);
+      }
       else if (e.e === 'kill') {
         this.hud.feed(e, this.info); const v = this.seen?.get(e.id);
         if (v) this.fx.finish([v.x, v.y + 1, v.z], TEAM_COLORS[this.info.get(e.id)?.team ?? 0]);
@@ -118,7 +134,7 @@ export class Game {
     const v = new THREE.Vector3(.08, -.09, -.42).applyQuaternion(this.cam.quaternion), r = new THREE.Vector3(1, .5, .1).applyQuaternion(this.cam.quaternion);
     this.fx.casing([this.eye[0] + v.x, this.eye[1] + v.y, this.eye[2] + v.z], [r.x * 2.1 + this.s.vx, r.y * 1.2 + .3, r.z * 2.1 + this.s.vz]);
   }
-  muzzleWorld() { const v = new THREE.Vector3(.16 * (1 - this.s.ads), -.13 + .06 * this.s.ads, -.75).applyQuaternion(this.cam.quaternion); return [this.eye[0] + v.x, this.eye[1] + v.y, this.eye[2] + v.z]; }
+  muzzleWorld() { const v = new THREE.Vector3(.11 * (1 - this.s.ads), -.11 + .04 * this.s.ads, -.75).applyQuaternion(this.cam.quaternion); return [this.eye[0] + v.x, this.eye[1] + v.y, this.eye[2] + v.z]; }
 
   // ---- Every frame
   keepPrev() { const p = this.prev, s = this.s; p.x = s.x; p.y = s.y; p.z = s.z; p.h = s.h; }
@@ -165,8 +181,8 @@ export class Game {
     this.cam.fov = 2 * Math.atan(half * 9 / 16) / RAD + this.rush; this.cam.updateProjectionMatrix();
     const mult = w.scope ? settings.scopeSens : settings.adsSens; input.zoomScale = alive ? lerp(1, mult * (settings.adsScale === 'fov' ? zoom : 1), s.ads) : 1;
     setEar(...this.eye, this.cam.rotation.y);
-    this.drawPlayers(dt); this.hud.bars(this.seen, this.cam, this.rules.health, (x, y, z) => this.canSee(x, y, z)); this.drawNades(dt); this.fx.update(dt, this.cam); this.drawGun(dt, alive, w, speed);
-    const R = this.renderer; R.autoClear = false; R.clear(); R.render(this.scene, this.cam);
+    this.drawPlayers(dt); this.hud.bars(this.seen, this.cam, this.rules.health, (x, y, z) => this.canSee(x, y, z)); this.drawNades(dt); this.goal?.frame({ state: this.state, stateAt: this.stateAt, left: this.state?.left == null ? 0 : Math.max(0, this.state.left - (now - this.stateAt)), me: this.me, team: this.info.get(this.me)?.team, alive, s, seen: this.seen, cam: this.cam, watching: this.watching }, dt); this.fx.update(dt, this.cam); this.drawGun(dt, alive, w, speed);
+    const R = this.renderer; R.autoClear = false; if (this.post) this.post.render(this.scene, this.cam); else { R.clear(); R.render(this.scene, this.cam); }
     const scoped = alive && w.scope && s.ads > .85; if (alive && !scoped) { R.clearDepth(); R.render(this.gunScene, this.gunCam); }
     this.hud.frame({ yaw: v.yaw, seen: this.seen, meId: this.me, s, w, hp: this.hp, max: this.rules.health, alive, scoped, shield: this.shield, state: this.state, left: this.state?.left == null ? null : Math.max(0, this.state.left - (now - this.stateAt)), me: this.info.get(this.me), rules: this.rules,
       spreadPx: spreadOf(s, w) / (2 * Math.atan(half * 9 / 16)) * innerHeight, rtt: this.net.rtt, diedAt: this.diedAt, dt });
@@ -178,7 +194,7 @@ export class Game {
   }
   canSee(x, y, z) { const [a, b, c] = this.eye, d = Math.hypot(x - a, y - b, z - c) || 1; return !raycast(this.map.solids, a, b, c, (x - a) / d, (y - b) / d, (z - c) / d, d); }
   deathCam(dt) {
-    const mine = this.info.get(this.me)?.team, mates = this.rules.mode === 'rounds' && performance.now() - this.diedAt > 2000 ? [...(this.seen ?? [])].filter(([id, e]) => id !== this.me && e.flags & F.ALIVE && this.info.get(id)?.team === mine) : [];
+    const mine = this.info.get(this.me)?.team, mates = this.rules.mode !== 'tdm' && performance.now() - this.diedAt > 2000 ? [...(this.seen ?? [])].filter(([id, e]) => id !== this.me && e.flags & F.ALIVE && this.info.get(id)?.team === mine) : [];
     if (mates.length) { const [id, e] = mates[0]; this.watching = id; this.eye = [e.x, e.y + e.h - .14, e.z]; this.cam.position.set(...this.eye); this.cam.rotation.set(e.pitch, e.yaw, 0); return; }
     this.watching = null; this.eye[1] = Math.min(this.eye[1] + dt * .6, this.s.y + 2.4); this.cam.position.set(...this.eye);
     const k = this.killer != null && this.seen?.get(this.killer); if (k) { const dx = k.x - this.eye[0], dy = k.y + 1 - this.eye[1], dz = k.z - this.eye[2], q = damp(7, dt); this.cam.rotation.set(lerp(this.cam.rotation.x, Math.atan2(dy, Math.hypot(dx, dz)), q), angle(this.cam.rotation.y, Math.atan2(-dx, -dz), q), 0); }
@@ -191,7 +207,7 @@ export class Game {
       const alive = !!(e.flags & F.ALIVE); c.root.visible = alive && this.watching !== id; const dx = e.x - c.x, dz = e.z - c.z, moved = Math.hypot(dx, dz), v = moved < 1.5 && dt ? moved / dt : 0; c.x = e.x; c.z = e.z; c.v = lerp(c.v ?? 0, v, damp(15, dt)); if (moved < 1.5 && dt) { c.vx = lerp(c.vx ?? 0, dx / dt, damp(15, dt)); c.vz = lerp(c.vz ?? 0, dz / dt, damp(15, dt)); } if (!alive) continue;
       const ground = !!(e.flags & F.GROUND), slide = !!(e.flags & F.SLIDE);
       if (ground && !slide && e.h > 1.4) { c.stride += moved; if (c.stride > 2.4) { c.stride = 0; if (c.v > 3) sfx.step([e.x, e.y, e.z], this.floor(e), c.v > 6 ? 1 : .7); } }
-      c.update(e, dt, c.v, { ground, slide, shield: !!(e.flags & F.SHIELD), far: Math.hypot(e.x - this.eye[0], e.z - this.eye[2]) * (this.cam.fov / 80) > 11, vx: c.vx, vz: c.vz }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .075 - Math.sin(e.yaw) * cp * .9, e.y + e.h - .28 + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .075 - Math.cos(e.yaw) * cp * .9];
+      c.update(e, dt, c.v, { ground, slide, ads: !!(e.flags & F.ADS), shield: !!(e.flags & F.SHIELD), far: Math.hypot(e.x - this.eye[0], e.z - this.eye[2]) * (this.cam.fov / 80) > 11, vx: c.vx, vz: c.vz }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .075 - Math.sin(e.yaw) * cp * .9, e.y + e.h - (e.flags & F.ADS ? .28 : .46) + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .075 - Math.cos(e.yaw) * cp * .9];
     }
     for (const [id, c] of this.chars) if (this.seen && !this.seen.has(id)) { this.scene.remove(c.root); c.dispose(); this.chars.delete(id); }
   }
@@ -210,11 +226,11 @@ export class Game {
     const hurry = !busy && !s.slide && s.h > 1.5 && speed > 6.1 * this.ctx.speed * w.move ? 1 : 0; this.carry = (this.carry ?? 0) + (hurry - (this.carry ?? 0)) * damp(busy ? 34 : 9, dt);
     this.glide = (this.glide ?? 0) + ((s.slide ? 1 : 0) - (this.glide ?? 0)) * damp(9, dt); this.lift = (this.lift ?? 0) + ((s.ground ? 0 : Math.max(-.07, Math.min(.07, -s.vy * .011))) - (this.lift ?? 0)) * damp(9, dt);
     const up = this.carry * this.carry * (3 - 2 * this.carry) * free, gl = this.glide * free;
-    this.rig.position.set(up * .06 + gl * .03 + lerp(.19, 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16, lerp(-.2, -g.userData.sight, a) - Math.abs(Math.cos(this.bobT)) * .014 * bob - low - re * .1 - this.dip * .45 * free + this.lift * free - up * .07 - gl * .055, lerp(-.56, g.userData.aimZ ?? -.42, a) - sw * .2 + up * .1);
-    this.rig.rotation.set(-re * .5 - low * 1.2 + up * .95 + this.lift * 1.2 * free, sw * .7 + up * .3, gl * .1 + up * .12 + re * .5);
+    this.rig.position.set(up * .05 + gl * .03 + lerp(HIP[0], 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16, -g.userData.sight - (w.id > 4 ? .07 : HIP[1]) * free - Math.abs(Math.cos(this.bobT)) * .014 * bob - low - re * .1 - this.dip * .45 * free + this.lift * free - up * .13 - gl * .03 - (w.scope ? .03 * free : 0), (g.userData.hipZ ??= w.id > 4 ? -.46 : (g.userData.aimZ ?? -.2) + HIP[2]) * free + (g.userData.aimZ ?? -.42) * a - sw * .2 - up * .1 - (w.scope ? .13 * free : 0));
+    this.rig.rotation.set(-re * .5 - low * 1.2 + up * .5 + this.lift * 1.2 * free, sw * .7 + up * .3, gl * .1 + up * .12 + re * .5);
     const mine = this.info.get(this.me)?.team ?? 0; if (this.arms?.team !== mine) { if (this.arms) { this.pivot.remove(this.arms.root); this.arms.dispose(); } this.arms = new Arms(mine); this.pivot.add(this.arms.root); } this.arms.update(this.rig, g, w.id, re, a);
     if (g.userData.aimMark) { g.userData.aimMark.material.color.set(settings.reticle); g.userData.aimMark.material.opacity = Math.max(0, (a - .35) / .65); }
     this.flash.visible = this.flashT > 0 && s.ads < .5; this.flash.position.set(0, g.userData.bore, g.userData.muzzle - .03); this.flash.rotation.z = s.shots * 2.3; this.flare.position.set(0, g.userData.sight * .8, -.24); this.flare.intensity = this.flashT > 0 ? .5 : 0; this.flashT = Math.max(0, (this.flashT ?? 0) - dt);
   }
-  dispose() { for (const c of this.chars.values()) c.dispose(); this.world.dispose(); this.fx.dispose(); this.nadeGeo.dispose(); this.nadeMat.dispose(); this.env.dispose(); this.arms?.dispose(); this.flash.geometry.dispose(); this.flash.material.dispose(); input.recoil = input.recoilYaw = 0; }
+  dispose() { for (const c of this.chars.values()) c.dispose(); this.world.dispose(); this.post?.dispose(); this.fx.dispose(); this.nadeGeo.dispose(); this.nadeMat.dispose(); this.env.dispose(); this.arms?.dispose(); this.flash.geometry.dispose(); this.flash.material.dispose(); input.recoil = input.recoilYaw = 0; }
 }

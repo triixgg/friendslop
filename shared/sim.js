@@ -5,7 +5,7 @@ import { RADIUS, blocked, move, topAt, raycast } from './physics.js';
 
 export const TICK = 120, DT = 1 / TICK;                       // simulation steps per second
 export const STAND = 1.75, CROUCH = 1.1, EYE = 0.14;
-export const B = { FWD: 1, BACK: 2, LEFT: 4, RIGHT: 8, JUMP: 16, CROUCH: 32, SPRINT: 64, FIRE: 128, ADS: 256, RELOAD: 512, MELEE: 1024, NADE: 2048, SLOT1: 4096, SLOT2: 8192, SWAP: 16384 };
+export const B = { FWD: 1, BACK: 2, LEFT: 4, RIGHT: 8, JUMP: 16, CROUCH: 32, SPRINT: 64, FIRE: 128, ADS: 256, RELOAD: 512, MELEE: 1024, NADE: 2048, SLOT1: 4096, SLOT2: 8192, SWAP: 16384, USE: 32768 };
 
 export const MOVE = {
   walk: 5.5, sprint: 7.4, crouch: 3.1, adsMul: 0.88,
@@ -56,7 +56,11 @@ export function shotDirs(w, spread, yaw, pitch, seq) {
   }
   return out;
 }
-export const spreadOf = (s, w) => w.hip + (w.ads - w.hip) * s.ads;
+/** How far shots can stray right now. A scoped rifle is only true when its owner stands still on the ground and is fully scoped in. */
+export function spreadOf(s, w) {
+  const aim = w.hip + (w.ads - w.hip) * s.ads; if (!w.scope) return aim;
+  return Math.max(aim, w.hip * (s.ground ? Math.min(1, Math.max(0, Math.hypot(s.vx, s.vz) - .3) / 2.5) : 1));
+}
 
 /**
  * Advance one player by one tick.

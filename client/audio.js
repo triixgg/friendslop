@@ -1,4 +1,4 @@
-// Everything is synthesised except the hit marker sounds, which are small files in client/assets.
+// Most sounds are made in code. The hit markers, the pistol shot and the steps on metal are small files in client/assets.
 import { settings } from './settings.js';
 import { modelFile } from './modelfiles.js';
 import { SURFACES, footstep, gunshot, handling } from './synth.js';
@@ -9,7 +9,7 @@ export function wake() {
     master = ac.createDynamicsCompressor(); Object.assign(master.threshold, { value: -12 }); master.ratio.value = 5; master.attack.value = .002; master.release.value = .14; master.connect(ac.destination);
     noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
     const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    prepare(); loadHits();
+    prepare(); loadHits(); loadShots(); loadSteps();
   }
   if (ac.state === 'suspended') ac.resume();
 }
@@ -26,6 +26,12 @@ function prepare() {
 export const HITS = [['rx', 'rxSound8', 'hit-rxsound8.wav'], ['tok', 'Tok4', 'hit-tok4.wav'], ['pew', 'Pew', 'hit-pew.wav'], ['perc', 'Perc', 'hit-perc.wav'], ['classic', 'Classic']];
 const hits = {}; let ready = null;
 const loadHits = () => ready ??= Promise.all(HITS.map(async ([id, , file]) => { if (file) try { hits[id] = await ac.decodeAudioData(await modelFile(file)); } catch (e) { console.warn(`Could not load ${file}`, e); } }));
+// Guns that use a recording instead of the made-up sound. Without the file, the made-up one plays.
+const SHOTS = { 5: 'licensed/pistol-shot.wav' };
+const loadShots = () => { for (const [w, file] of Object.entries(SHOTS)) modelFile(file).then(b => ac.decodeAudioData(b)).then(b => { takes['shot-' + w] = [b]; }).catch(() => {}); };
+// Running on metal is a recording: a row of steps, STRIDE seconds each. Until it loads, or if it can't, the made-up steps play.
+const STRIDE = .32;
+const loadSteps = async () => { try { const b = await ac.decodeAudioData(await modelFile('steps-metal.wav')), n = Math.round(STRIDE * b.sampleRate), d = b.getChannelData(0), list = []; for (let i = 0; i + n <= d.length + 8; i += n) { const c = ac.createBuffer(1, n, b.sampleRate); c.copyToChannel(d.subarray(i, i + n), 0); list.push(c); } if (list.length) takes['rec-metal'] = list; } catch (e) { console.warn('Could not load the metal footsteps', e); } };
 /** Goes straight to the speakers: through the shared compressor, your own gunfire would squash it. Headshots sound higher. */
 function marker(head) {
   const level = settings.hitVolume * settings.volume; if (!ac || level < .002) return; const g = ac.createGain(); g.connect(ac.destination); g.gain.value = level * 1.2;
@@ -42,8 +48,8 @@ function take(to, key, at, { delay = 0, drift = .03, gain = 1 } = {}) {
 const ear = { x: 0, y: 0, z: 0, yaw: 0 };
 export const setEar = (x, y, z, yaw) => { ear.x = x; ear.y = y; ear.z = z; ear.yaw = yaw; };
 
-function out(vol, at) {
-  const g = ac.createGain(); let v = vol * settings.volume;
+function out(vol, at, group) {
+  const g = ac.createGain(); let v = vol * settings.volume * (settings[group] ?? 1);
   if (at) {
     const dx = at[0] - ear.x, dy = at[1] - ear.y, dz = at[2] - ear.z, d = Math.hypot(dx, dy, dz);
     v *= 1 / (1 + (d / 9) ** 1.5);
@@ -64,24 +70,37 @@ function tone(to, from, dest, len, vol, type = 'sine', delay = 0) {
   o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(dest, t + len);
   o.connect(env(vol, len, t)).connect(to); o.start(t); o.stop(t + len + 0.02);
 }
-const play = (vol, at, fn) => { if (!ac) return; const g = out(vol, at); if (g) fn(g); };
+/** group: which volume setting it follows, on top of the game volume. */
+const play = (group, vol, at, fn) => { if (!ac) return; const g = out(vol, at, group); if (g) fn(g); };
+/** Menu sounds skip the game volume and the game's compressor, so matches and menus never affect each other. */
+function menu(up = 1) {
+  wake(); if (settings.menuVolume < .002) return; const g = ac.createGain(); g.gain.value = settings.menuVolume * .5; g.connect(ac.destination);
+  hiss(g, 3400 * up, 1.4, .012, .9); tone(g, 1250 * up, 720 * up, .035, .55, 'triangle'); tone(g, 330 * up, 210 * up, .05, .5);
+}
 
 export const sfx = {
-  shot: (w, at) => play(at ? 0.5 : 0.27, at, g => take(g, 'gun-' + w, at)),
-  step: (at, floor = 'stone', effort = 1) => play((at ? 0.85 : 0.2) * effort, at, g => take(g, 'step-' + floor, at, { drift: .07 })),
-  jump: at => play(0.12, at, g => hiss(g, 700, 0.8, 0.1, 0.7)),
-  land: (at, hard = 1) => play(0.4 * hard, at, g => take(g, 'land', at, { drift: .06 })),
-  mantle: () => play(0.25, null, g => { hiss(g, 600, 1, 0.12, 0.7); hiss(g, 900, 1, 0.1, 0.5, 'bandpass', 0.12); }),
-  reload: at => play(at ? 0.5 : 0.32, at, g => { take(g, 'out', at); take(g, 'in', at, { delay: .62 }); }),
-  ready: () => play(0.34, null, g => take(g, 'bolt')),
-  dry: () => play(0.3, null, g => hiss(g, 3500, 5, 0.03, 1)),
-  swap: () => play(0.2, null, g => hiss(g, 1900, 2, 0.08, 0.8)),
-  melee: at => play(0.4, at, g => hiss(g, 1300, 0.7, 0.16, 0.7)),
-  bounce: at => play(0.3, at, g => tone(g, 900, 500, 0.06, 0.6, 'triangle')),
-  boom: at => play(1.5, at, g => take(g, 'boom', at)),
-  hit: marker,
-  tryHit: async () => { wake(); await loadHits(); marker(false); },   // for the settings page
-  kill: () => play(settings.hitVolume * 0.7, null, g => { tone(g, 700, 690, 0.09, 0.5, 'triangle'); tone(g, 1050, 1040, 0.18, 0.6, 'triangle', 0.07); }),
-  hurt: () => play(0.4, null, g => tone(g, 210, 90, 0.13, 0.8, 'triangle')),
-  beep: hi => play(0.3, null, g => tone(g, hi ? 880 : 520, hi ? 870 : 515, hi ? 0.35 : 0.12, 0.5, 'triangle')),
+  shot: (w, at) => play(at ? 'gunsFar' : 'gunsMine', at ? 0.5 : 0.27, at, g => takes['shot-' + w] ? take(g, 'shot-' + w, at, { gain: .65 }) : take(g, 'gun-' + w, at)),
+  step: (at, floor = 'stone', effort = 1) => play(at ? 'stepsFar' : 'stepsMine', (at ? 0.85 : 0.2) * effort, at, g => take(g, takes['rec-' + floor] ? 'rec-' + floor : 'step-' + floor, at, { drift: .07, gain: takes['rec-' + floor] ? 1.25 : 1 })),
+  jump: at => play('moves', 0.12, at, g => hiss(g, 700, 0.8, 0.1, 0.7)),
+  land: (at, hard = 1) => play('moves', 0.4 * hard, at, g => take(g, 'land', at, { drift: .06 })),
+  mantle: () => play('moves', 0.25, null, g => { hiss(g, 600, 1, 0.12, 0.7); hiss(g, 900, 1, 0.1, 0.5, 'bandpass', 0.12); }),
+  reload: at => play('moves', at ? 0.5 : 0.32, at, g => { take(g, 'out', at); take(g, 'in', at, { delay: .62 }); }),
+  ready: () => play('moves', 0.34, null, g => take(g, 'bolt')),
+  dry: () => play('moves', 0.3, null, g => hiss(g, 3500, 5, 0.03, 1)),
+  swap: () => play('moves', 0.2, null, g => hiss(g, 1900, 2, 0.08, 0.8)),
+  melee: at => play('moves', 0.4, at, g => hiss(g, 1300, 0.7, 0.16, 0.7)),
+  bounce: at => play('blasts', 0.3, at, g => tone(g, 900, 500, 0.06, 0.6, 'triangle')),
+  boom: at => play('blasts', 1.5, at, g => take(g, 'boom', at)),
+  tick: at => play('alerts', 0.5, at, g => tone(g, 1480, 1470, 0.06, 0.7, 'square')),
+  arming: at => play('alerts', 0.35, at, g => { for (let i = 0; i < 4; i++) tone(g, 900 + i % 2 * 260, 890 + i % 2 * 260, 0.05, 0.5, 'square', i * .12); }),
+  planted: () => play('alerts', 0.4, null, g => { tone(g, 392, 390, 0.22, 0.6, 'triangle'); tone(g, 311, 309, 0.5, 0.7, 'triangle', 0.2); }),
+  defused: () => play('alerts', 0.4, null, g => { tone(g, 523, 521, 0.16, 0.6, 'triangle'); tone(g, 784, 782, 0.42, 0.7, 'triangle', 0.15); }),
+  blast: at => { play('blasts', 3, at, g => { take(g, 'boom', at, { drift: 0 }); take(g, 'boom', at, { delay: .09, drift: .2 }); }); play('blasts', 0.5, null, g => tone(g, 70, 28, 1.3, 1)); },
+  menu, hit: marker,
+  tryHit: async () => { wake(); await loadHits(); marker(false); },   // these are for the settings page
+  ahead: d => [ear.x - Math.sin(ear.yaw) * d, ear.y, ear.z - Math.cos(ear.yaw) * d],
+  try: (name, ...a) => { wake(); setTimeout(() => sfx[name](...a), ac.state === 'running' && takes['gun-1'] ? 0 : 250); },
+  kill: () => play('killVolume', 0.56, null, g => { tone(g, 700, 690, 0.09, 0.5, 'triangle'); tone(g, 1050, 1040, 0.18, 0.6, 'triangle', 0.07); }),
+  hurt: () => play('hurtVolume', 0.4, null, g => tone(g, 210, 90, 0.13, 0.8, 'triangle')),
+  beep: hi => play('alerts', 0.3, null, g => tone(g, hi ? 880 : 520, hi ? 870 : 515, hi ? 0.35 : 0.12, 0.5, 'triangle')),
 };

@@ -23,23 +23,24 @@
     <p id="solo-note" hidden>Test version: just you and bots, in this page. Needs a keyboard and mouse.</p>
     <button id="create" class="main">Create a private lobby</button>
     <button class="open-settings link">Settings and keybinds</button>
-    <small class="credits"><a href="https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608" target="_blank" rel="noopener">Mp5</a> model by <a href="https://sketchfab.com/LongNguyen89" target="_blank" rel="noopener">Long Nguyễn</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, realigned and relit. <a href="https://sketchfab.com/3d-models/player-model-da670d71c2dc4b3387fa67a7c53c1665" target="_blank" rel="noopener">Player model</a> by <a href="https://sketchfab.com/Just8" target="_blank" rel="noopener">Just8</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, recoloured, simplified and rigged.</small>
+    <small class="credits"><a href="https://sketchfab.com/3d-models/mp5-fa9b8914fda34acb9a54fa64e99d5608" target="_blank" rel="noopener">Mp5</a> model by <a href="https://sketchfab.com/LongNguyen89" target="_blank" rel="noopener">Long Nguyễn</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, realigned and relit. <a href="https://sketchfab.com/3d-models/player-model-da670d71c2dc4b3387fa67a7c53c1665" target="_blank" rel="noopener">Player model</a> by <a href="https://sketchfab.com/Just8" target="_blank" rel="noopener">Just8</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, recoloured, simplified and rigged. <a href="https://sketchfab.com/3d-models/ar15-4728f22de29a43a3bc222f8389005ca2" target="_blank" rel="noopener">AR15</a> by TORI106, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, and <a href="https://sketchfab.com/3d-models/yj12-3-tactical-shotgunmodernized-type-97-2-de4b7fbea19b44dea56573a854b6b569" target="_blank" rel="noopener">YJ12-3 shotgun</a> by SpinningBolt, <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener">CC BY-NC 4.0</a>, both simplified. Glock 19 Gen 6 by AisuruArmy. Pistol shot by SFX Producer. Metal footsteps by freesound_community (Pixabay). Materials from Poly Haven and ambientCG, CC0.</small>
   </div>
 </main>
 
 <main id="lobby" class="screen" hidden>
   <header><div><small>Lobby code</small><strong id="code"></strong></div><button id="copy">Copy invite link</button><span class="grow"></span><button class="fullscreen">Fullscreen</button><button class="open-settings">Settings</button><button id="leave">Leave</button></header>
   <div class="cols">
-    <section><div id="teams"></div><h2>Your loadout</h2><div id="loadout" class="loadout"></div></section>
+    <section><div id="teams"></div><p id="alike" hidden>These two colors look alike. Pick ones that are easy to tell apart.</p><h2>Your loadout</h2><div id="loadout" class="loadout"></div></section>
     <section class="panel"><h2>Match settings</h2><canvas id="map-plan" width="528" height="360" aria-label="Map plan"></canvas><p id="map-blurb"></p><div id="rules"></div></section>
   </div>
   <footer><button id="start" class="main">Start match</button><p id="wait"></p></footer>
 </main>
 
 <div id="hud" hidden>
-  <div id="scope" hidden></div>
+  <div id="scope" hidden><i id="sway"></i></div>
   <div id="cross"><i></i><i></i><i></i><i></i><b></b></div><div id="dot"></div><div id="hitmark"><i></i><i></i></div>
-  <div id="hurts"></div><div id="nums"></div>
+  <div id="hurts"></div><div id="nums"></div><div id="marks"></div>
+  <div id="call" role="status"></div><div id="act" hidden><span></span><i><b></b></i></div><div id="holdkey" hidden></div>
   <div id="compass" aria-hidden="true"><div id="rose"></div></div>
   <div id="score">
     <div class="side" id="mine"><i class="crest"></i><div><span><b id="s0">0</b><small id="g0"></small></span><div class="thin"><i id="p0"></i></div></div></div>
@@ -49,7 +50,7 @@
   <div id="feed"></div><div id="net"></div>
   <div id="corner"><div id="mates"></div>
     <div id="vitals"><span><b id="hp"></b><small id="hpmax"></small></span><div id="hpbar" class="segs"></div><em id="self"></em></div></div>
-  <div id="ammo"><div class="top"><span id="gun"></span><span class="count"><b id="mag"></b><small id="cap"></small></span></div><div id="kit"></div></div>
+  <div id="ammo"><div id="carry" hidden>You have the bomb</div><div class="top"><span id="gun"></span><span class="count"><b id="mag"></b><small id="cap"></small></span></div><div id="kit"></div></div>
   <div id="banner"><b id="big"></b><span id="sub"></span></div>
   <div id="death" hidden><b id="killer"></b><span id="respawn"></span></div>
   <div id="board" hidden></div>

@@ -1,14 +1,18 @@
 // Builds dist/: a static, bots-only version that needs no server. Used for quick play-testing.
 import { build } from 'esbuild';
+import { existsSync } from 'node:fs';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url).pathname, out = root + 'dist/';
 await rm(out, { recursive: true, force: true }); await mkdir(out);
 await build({
   entryPoints: [root + 'client/main.js'], outfile: out + 'game.js', bundle: true, format: 'esm', target: 'es2022', legalComments: 'inline',
-  loader: { '.glb': 'binary', '.wav': 'binary' },
+  loader: { '.glb': 'binary', '.wav': 'binary', '.webp': 'dataurl' },
   plugins: [{ name: 'solo', setup(b) {
     b.onResolve({ filter: /^\.\/net\.js$/ }, a => a.importer.endsWith('main.js') ? { path: root + 'client/net-local.js' } : null);
+    // Licensed files are not in the repository; build without them if they are missing.
+    b.onResolve({ filter: /^\.\/assets\/licensed\// }, a => { const path = root + 'client/' + a.path.slice(2); return existsSync(path) ? { path } : { path, namespace: 'missing' }; });
+    b.onLoad({ filter: /./, namespace: 'missing' }, () => ({ contents: 'export default null;' }));
     b.onResolve({ filter: /^\.\/modelfiles\.js$/ }, () => ({ path: root + 'client/modelfiles-inline.js' }));
   } }],
 });

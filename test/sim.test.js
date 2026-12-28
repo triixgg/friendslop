@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAPS } from '../shared/maps.js';
-import { B, DT, FIELDS, newState, spawnState, step, shotDirs, lookDir, MOVE } from '../shared/sim.js';
+import { B, DT, FIELDS, newState, spawnState, step, shotDirs, lookDir, MOVE, spreadOf } from '../shared/sim.js';
 import { blocked, raycast, rayPlayer, topAt } from '../shared/physics.js';
-import { WEAPONS } from '../shared/weapons.js';
+import { WEAPONS, falloff } from '../shared/weapons.js';
 import { decodeInput, decodeSnap, encodeBody, encodeInput, encodeSnap } from '../shared/protocol.js';
 import { navGraph, findPath } from '../server/bots.js';
 import { Match } from '../server/match.js';
-import { defaultRules, cleanRule } from '../shared/rules.js';
+import { defaultRules, cleanRule, pairMap } from '../shared/rules.js';
 
 const flat = [{ x0: -500, x1: 500, y0: -1, y1: 0, z0: -500, z1: 500 }];
 const ctx = (solids = flat) => ({ solids, speed: 1 });
@@ -76,7 +76,7 @@ test('replaying the same commands gives the same state', () => {
   assert.deepEqual(go(), go());
 });
 test('protocol round trip', () => {
-  const cmds = [{ seq: 7, btn: 0x7fff, yaw: 1.5, pitch: -0.5 }];
+  const cmds = [{ seq: 7, btn: 0xffff, yaw: 1.5, pitch: -0.5 }];
   const back = decodeInput(new DataView(encodeInput(cmds, 1234.5)));
   assert.deepEqual(back, [{ ...cmds[0], viewTime: 1234.5 }]);
   const s = make(1, 2, 3), u = encodeSnap(encodeBody(99, [{ id: 3, flags: 1, x: -27.5, y: 1, z: 4, yaw: 3, pitch: 0.2, h: 1.75, weapon: 2, hp: 300 }]), 55, s);
@@ -103,13 +103,13 @@ for (const m of Object.values(MAPS)) test(`${m.name}: spawns are clear, connecte
     }
   }
 });
-test('bots can play matches in both modes to a finish', () => {
-  for (const mode of ['tdm', 'rounds']) for (const map of Object.keys(MAPS)) {
+test('bots can play matches in every mode to a finish', () => {
+  for (const mode of ['tdm', 'rounds', 'snd']) for (const map of Object.keys(MAPS).filter(k => !!MAPS[k].sites === (mode === 'snd'))) {
     let over = false; const sent = {};
     const m = new Match({ ...defaultRules(), mode, map, killGoal: 10, roundGoal: 2, botSkill: 2 }, { send() {}, snap() {}, end() { over = true; } });
     for (let i = 1; i <= 4; i++) m.add({ id: i, name: 'b' + i, team: i % 2, bot: true, loadout: [i % 5, 5] });
     let t = 1000, i = 0;
-    for (; !over && i < 60 * 60 * 11; i++) m.tick(t += 1000 / 60);
+    for (; !over && i < 60 * 60 * (mode === 'snd' ? 16 : 11); i++) m.tick(t += 1000 / 60);
     assert.ok(over, `${mode} on ${map} never ended`);
     console.log(mode, map, m.score, (i / 60).toFixed() + 's', 'deaths by falling:', [...m.players.values()].reduce((n, p) => n + p.deaths, 0) - [...m.players.values()].reduce((n, p) => n + p.kills, 0));
   }
@@ -145,8 +145,57 @@ test('being hit changes health and nothing else', () => {
   m.damage(a, b, 20, 'x'); m.explode({ id: 1, owner: b.id, x: a.s.x + 2.5, y: a.s.y + 0.5, z: a.s.z });
   assert.ok(a.hp < 230 && a.s.alive, `hp ${a.hp}`); assert.deepEqual(a.s, before);
 });
+const siege = (rules = {}) => {
+  const m = new Match({ ...defaultRules(), mode: 'snd', map: 'switchyard', ...rules }, { send() {}, snap() {}, end() {} }), p = [1, 2, 3, 4].map(id => m.add({ id, name: 'p' + id, team: (id - 1) % 2, loadout: [0, 5] }));
+  let t = 1000; const wait = secs => { for (let i = 0; i < secs * 60; i++) { for (const q of p) if (q.keep) q.btn = B.USE; m.tick(t += 1000 / 60); } };
+  wait(4.2); const c = m.players.get(m.bomb.by), foe = p.find(q => q.team !== c.team), put = (q, x, z, y = 0) => Object.assign(q.s, { x, y, z, vx: 0, vz: 0, ground: 1 });
+  return { m, p, c, foe, put, wait, plant() { put(c, 37, -65.5, 5); c.keep = true; wait(3.7); c.keep = false; c.btn = 0; } };
+};
+test('search and destroy: one attacker starts with the bomb and has to stand in a site to plant it', () => {
+  const { m, c, put, wait } = siege(); assert.equal(m.phase, 'live'); assert.equal(c.team, m.attackers()); assert.equal(Math.round(m.phaseEnd - m.now) > 118000, true);
+  assert.equal(m.state(1 - c.team).bomb.by, null, 'defenders are not told who has it'); assert.equal(m.state(c.team).bomb.by, c.id);
+  c.keep = true; wait(4); assert.equal(m.bomb.st, 'carried', 'not at spawn'); put(c, 37, -65.5, 5); wait(2); c.keep = false; c.btn = 0; wait(0.2); c.keep = true; wait(2.5); assert.equal(m.bomb.st, 'carried', 'letting go starts over'); wait(1.3);
+  assert.equal(m.bomb.st, 'planted'); assert.equal(m.bomb.site, 'A'); const left = m.phaseEnd - m.now; assert.ok(left > 38000 && left <= 40000, `${left}`);
+});
+test('the search and destroy map: far apart sites, real height, and houses with upstairs views', () => {
+  const m = MAPS.switchyard, g = navGraph(m), mid = s => [(s.x0 + s.x1) / 2, s.y0, (s.z0 + s.z1) / 2], [A, B] = m.sites.map(s => g.near(...mid(s))), walk = (p, q) => findPath(p, q).reduce((n, v, i, l) => i ? n + Math.hypot(v.x - l[i - 1].x, v.z - l[i - 1].z) : 0, 0);
+  assert.ok(walk(A, B) > 130 && walk(B, A) > 130, 'changing sites takes a while'); assert.ok(m.sites[0].y0 - m.sites[1].y0 >= 8, 'one site is high up, the other low');
+  const home = g.near(74, 0, 0); for (const [x, y, z, site] of [[28, 11.4, -52, 0], [45, 8.2, -52, 0], [62, 11.4, -60, 0], [28, 3.4, 52, 1], [45, .2, 52, 1], [62, 3.4, 60, 1]]) {
+    const n = g.near(x, y, z); assert.ok(Math.abs(n.y - y) < .1, `a floor at ${x},${y},${z}`); assert.ok(findPath(home, n), 'stairs lead there'); const s = m.sites[site]; let seen = false;
+    for (const p of g.nodes) if (!seen && Math.abs(p.y - y) < .1 && Math.hypot(p.x - x, p.z - z) < 8) for (let i = 1; i < 6 && !seen; i++) { const q = [s.x0 + (s.x1 - s.x0) * i / 6, s.y0 + 1, s.z0 + (s.z1 - s.z0) * i / 6], d = [q[0] - p.x, q[1] - p.y - 1.6, q[2] - p.z], l = Math.hypot(...d); seen = !raycast(m.solids, p.x, p.y + 1.6, p.z, d[0] / l, d[1] / l, d[2] / l, l); }
+    assert.ok(seen, `the house at ${x},${z} looks over site ${s.id}`);
+  }
+});
+test('time of day is day or night', () => { assert.equal(defaultRules().time, 'day'); assert.equal(cleanRule('time', 'night'), 'night'); assert.equal(cleanRule('time', 'noon'), undefined); });
+test('team colors are plain hex values', () => { assert.equal(cleanRule('color0', '#FF00aa'), '#ff00aa'); for (const v of ['red', '#fff', 5, '#ff00aa;', null]) assert.equal(cleanRule('color1', v), undefined); });
+test('search and destroy: every way a round can end', () => {
+  { const { m, c, wait } = siege(); wait(120.1); assert.equal(m.roundWinner, 1 - c.team); assert.equal(m.why, 'time'); }
+  { const { m, c, plant, wait } = siege(); plant(); wait(40.1); assert.equal(m.roundWinner, c.team); assert.equal(m.why, 'blast'); assert.ok(!c.s.alive, 'the blast is deadly up close'); }
+  { const { m, c, foe, put, plant, wait } = siege(); plant(); put(foe, 37.6, -65, 5); foe.keep = true; wait(4.5); assert.equal(m.phase, 'live'); wait(0.7); assert.equal(m.roundWinner, foe.team); assert.equal(m.why, 'defused'); }
+  { const { m, p, c, foe, plant, wait } = siege(); plant(); for (const q of p) if (q.team === c.team) { q.shieldUntil = 0; m.damage(q, foe, 999, 'x'); } wait(1); assert.equal(m.phase, 'live', 'a planted bomb still has to be defused'); wait(39); assert.equal(m.roundWinner, c.team); }
+  { const { m, p, c, foe, wait } = siege(); for (const q of p) if (q.team === c.team) m.damage(q, foe, 999, 'x'); wait(0.1); assert.equal(m.roundWinner, foe.team); }
+  { const { m, p, c, foe, wait } = siege(); for (const q of p) if (q.team === foe.team) m.damage(q, c, 999, 'x'); wait(0.1); assert.equal(m.roundWinner, c.team); }
+});
+test('search and destroy: a dead carrier drops the bomb, a teammate can take it, and sides swap', () => {
+  const { m, p, c, foe, put, wait } = siege({ roundGoal: 2 }), mate = p.find(q => q.team === c.team && q !== c); put(c, 0, 0); m.damage(c, foe, 999, 'x'); assert.equal(m.bomb.st, 'dropped'); assert.ok(Math.abs(m.bomb.p[1]) < 0.01);
+  put(foe, 0.5, 0); wait(0.1); assert.equal(m.bomb.st, 'dropped', 'defenders cannot take it'); put(mate, 0.5, 0); wait(0.1); assert.equal(m.bomb.by, mate.id);
+  const first = m.attackers(); m.damage(mate, foe, 999, 'x'); wait(4.8); assert.equal(m.round, 2); assert.equal(m.attackers(), 1 - first); wait(0.1); assert.equal(m.players.get(m.bomb.by).team, 1 - first); assert.ok(m.players.get(m.bomb.by).s.x < -60, 'attackers start in the west');
+});
+test('search and destroy and its map only come together', () => {
+  assert.deepEqual([pairMap({ mode: 'snd', map: 'kiln' }, 'mode').map, pairMap({ mode: 'tdm', map: 'switchyard' }, 'map').mode, pairMap({ mode: 'snd', map: 'kiln' }, 'map').mode, pairMap({ mode: 'rounds', map: 'switchyard' }, 'mode').map, pairMap({ mode: 'rounds', map: 'kiln' }, 'map').mode], ['switchyard', 'snd', 'tdm', 'floodgate', 'rounds']);
+});
+test('the shotgun and sniper stay in their lanes', () => {
+  const g = WEAPONS[3], at = d => g.dmg * g.pellets * falloff(g, d); assert.ok(Math.ceil(250 / at(3)) === 3, 'three shots up close'); assert.ok(at(13) < 15, `${at(13)} at 13 m`);
+});
 test('automatic primaries take about a second to kill', () => {
   for (const w of WEAPONS.filter(w => w.auto)) { const t = (Math.ceil(250 / w.dmg) - 1) * 60 / w.rpm; assert.ok(t > 0.9 && t < 1.2, `${w.name} ${t}`); }
+});
+test('the sniper only shoots straight when scoped in and standing still', () => {
+  const w = WEAPONS.find(w => w.scope), shot = (before, btn) => { const s = make(); s.w0 = s.w1 = w.id; s.a0 = s.a1 = 9; let f = null; run(s, before, 1); run(s, btn | B.FIRE, .1, ctx(), { fire: e => { f = e.spread; } }); return f; };
+  assert.ok(shot(B.ADS, B.ADS) < .001, 'still and scoped'); assert.ok(shot(0, 0) > .03, 'from the hip'); assert.ok(shot(B.ADS | B.FWD, B.ADS | B.FWD) > .03, 'scoped but walking'); assert.ok(shot(B.ADS | B.RIGHT, B.ADS | B.RIGHT) > .03, 'scoped but strafing');
+  { const s = make(); s.w0 = s.w1 = w.id; s.a0 = s.a1 = 9; run(s, B.ADS, 1); run(s, B.ADS | B.JUMP, .15); let f = 0; run(s, B.ADS | B.FIRE, .1, ctx(), { fire: e => { f = e.spread; } }); assert.ok(f > .03, 'scoped in mid air'); }
+  { const s = make(); s.w0 = s.w1 = w.id; s.a0 = s.a1 = 9; run(s, B.ADS | B.FWD, 1); run(s, B.ADS, .35); let f = 1; run(s, B.ADS | B.FIRE, .1, ctx(), { fire: e => { f = e.spread; } }); assert.ok(f < .001, 'true again soon after stopping'); }
+  for (const o of WEAPONS.filter(o => !o.scope)) { const s = make(); s.vx = 8; assert.equal(spreadOf(s, o), o.hip, `${o.name} does not care about moving`); }
 });
 test('hip fire is accurate while sprinting, jumping and spraying, except the sniper', () => {
   for (const w of WEAPONS.filter(w => w.pellets === 1 && !w.scope)) {

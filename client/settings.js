@@ -10,6 +10,7 @@ export const ACTIONS = [
   ['fire', 'Fire', B.FIRE, ['Mouse0']], ['ads', 'Aim down sights', B.ADS, ['Mouse2']], ['reload', 'Reload', B.RELOAD, ['KeyR']],
   ['melee', 'Melee', B.MELEE, ['KeyV', 'Mouse3']], ['nade', 'Frag grenade', B.NADE, ['KeyG', 'Mouse4']],
   ['slot1', 'Primary weapon', B.SLOT1, ['Digit1']], ['slot2', 'Secondary weapon', B.SLOT2, ['Digit2']], ['swap', 'Swap weapon', B.SWAP, ['KeyQ']],
+  ['use', 'Plant / defuse bomb', B.USE, ['KeyF']],
   ['scores', 'Scoreboard', 0, ['Tab']], ['loadout', 'Change loadout', 0, ['KeyB']],
 ].map(([id, label, bit, def]) => ({ id, label, bit, def }));
 
@@ -17,9 +18,9 @@ export const DEFAULTS = {
   name: '',
   sensX: 1.5, sensY: 1.5, linkSens: true, adsSens: 1, scopeSens: 1, adsScale: 'fov', invertY: false, rawInput: true, dpi: 800,
   adsMode: 'hold', crouchMode: 'hold', sprintMode: 'auto',
-  fov: 103, adsFov: true, renderScale: 1, shadows: true, detail: 'high', antialias: true, bob: 0.6, showFps: true, dmgNumbers: true,
+  fov: 103, adsFov: true, renderScale: 1, autoScale: true, shadows: true, detail: 'high', antialias: true, bob: 0.6, showFps: true, dmgNumbers: true,
   crossColor: '#ffffff', crossSize: 6, crossGap: 4, crossWidth: 2, crossDot: false, crossOutline: true, crossSpread: true,
-  volume: 0.6, hitVolume: 0.8, hitSound: 'tok',
+  volume: 0.6, gunsMine: 1, gunsFar: 1, stepsMine: 1, stepsFar: 1, blasts: 1, moves: 1, alerts: 1, hurtVolume: 1, killVolume: 0.8, menuVolume: 0.6, hitVolume: 0.8, hitSound: 'tok',
   primary: 1, secondary: 5, reticle: '#ff4a3d',
   sights: { 0: 'holo', 1: 'dot', 3: 'iron', 4: 'holo', 5: 'iron', 6: 'iron' },
 };

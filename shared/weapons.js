@@ -1,6 +1,6 @@
 // Every gun stat lives here. Server and client both read this file.
 // dmg: per pellet · rpm · head: headshot multiplier · near/far/min: falloff start, end, floor
-// hip/ads: spread in radians (0.003 is 3 cm at 10 m); moving, jumping and spraying never add to it. The sniper is the one rifle that has to be scoped · kick: [up, side] degrees per shot · zoom: ADS field-of-view multiplier
+// hip/ads: spread in radians (0.003 is 3 cm at 10 m); moving, jumping and spraying never add to it. The sniper is the exception: true only when scoped in and standing still · kick: [up, side] degrees per shot · zoom: ADS field-of-view multiplier
 export const WEAPONS = [
   { id: 0, name: 'Kestrel', kind: 'Assault rifle', slot: 0, auto: true, dmg: 21, rpm: 660, head: 1.5, mag: 30, reload: 1.9, near: 24, far: 45, min: 0.65,
     hip: 0.003, ads: 0, adsTime: 0.17, zoom: 0.78, move: 1.0, draw: 0.35, kick: [0.52, 0.2], pellets: 1 },
@@ -8,7 +8,7 @@ export const WEAPONS = [
     hip: 0.0035, ads: 0, adsTime: 0.12, zoom: 0.86, move: 1.06, draw: 0.28, kick: [0.36, 0.26], pellets: 1 },
   { id: 2, name: 'Longbill', kind: 'Bolt-action sniper', slot: 0, auto: false, dmg: 100, rpm: 52, head: 2.2, mag: 5, reload: 2.4, near: 200, far: 201, min: 1,
     hip: 0.07, ads: 0, adsTime: 0.26, zoom: 0.33, move: 0.95, draw: 0.5, kick: [2.6, 0.5], pellets: 1, scope: true },
-  { id: 3, name: 'Breaker', kind: 'Pump shotgun', slot: 0, auto: false, dmg: 13, rpm: 78, head: 1.25, mag: 6, reload: 2.3, near: 7, far: 19, min: 0.2,
+  { id: 3, name: 'Breaker', kind: 'Pump shotgun', slot: 0, auto: false, dmg: 10, rpm: 78, head: 1.25, mag: 6, reload: 2.3, near: 5, far: 13, min: 0.12,
     hip: 0.044, ads: 0.038, adsTime: 0.16, zoom: 0.88, move: 1.02, draw: 0.4, kick: [2.4, 0.6], pellets: 10 },
   { id: 4, name: 'Drumlin', kind: 'Light machine gun', slot: 0, auto: true, dmg: 24, rpm: 540, head: 1.4, mag: 60, reload: 3.3, near: 30, far: 55, min: 0.7,
     hip: 0.0045, ads: 0, adsTime: 0.27, zoom: 0.8, move: 0.9, draw: 0.6, kick: [0.6, 0.32], pellets: 1 },

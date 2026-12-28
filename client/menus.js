@@ -1,4 +1,4 @@
-import { RULES } from '../shared/rules.js';
+import { RULES, TEAMS } from '../shared/rules.js';
 import { WEAPONS, PRIMARIES, SECONDARIES } from '../shared/weapons.js';
 import { HITS, sfx } from './audio.js';
 import { SIGHTS } from './models.js';
@@ -8,6 +8,9 @@ import { $, el } from './hud.js';
 
 // ---- Settings: a full-screen page with a tab per topic, stepper rows, and a panel explaining the row you're on
 const S = (key, label, min, max, step, unit, about) => ({ key, label, min, max, step, unit, about });
+/** A volume slider that plays an example when you let go. */
+const V = (key, label, about, preview) => ({ ...S(key, label, 0, 1, .01, '', about + ' Let go of the slider to hear it.'), preview });
+const near = (d = 4) => sfx.ahead(d);
 const T = (key, label, about) => ({ key, label, about, options: [[true, 'On'], [false, 'Off']] });
 const P = (key, label, options, about) => ({ key, label, options, about });
 const H = title => ({ title });
@@ -15,7 +18,7 @@ const HT = [['hold', 'Hold'], ['toggle', 'Toggle']];
 const TABS = {
   Video: ['M3 5h18v11H3zM8 20h8M12 16v4', [
     H('Display'), S('fov', 'Field of view', 70, 125, 1, '°', 'How wide you see. Higher shows more to the sides and makes everything look smaller and faster.'), T('adsFov', 'Zoom in when aiming', 'Narrows the view when you aim down sights. The sniper scope always zooms.'),
-    H('Graphics'), S('renderScale', 'Render scale', .4, 1.5, .05, '×', 'Resolution the game draws at. Lower this first if the game feels slow.'), P('detail', 'Map detail', [['high', 'High'], ['low', 'Low']], 'High adds surface relief, small props and scenery. Low keeps the same walls and cover but draws much less. Applies from the next match.'), T('shadows', 'Shadows', 'Shadows cast by the map.'), T('antialias', 'Antialiasing', 'Smooths jagged edges. Takes effect after reloading the page.'),
+    H('Graphics'), S('renderScale', 'Render scale', .4, 1.5, .05, '×', 'Resolution the game draws at. Lower this first if the game feels slow.'), T('autoScale', 'Automatic resolution', 'Draws a little smaller when the game can’t keep up 55 frames a second, so it stays smooth. Turn it off to always use the full render scale.'), P('detail', 'Graphics quality', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], 'High has everything: soft contact shadows, glow, reflections and realistic materials. Medium leaves out the contact shadows. Low keeps the same walls and cover but draws much less. Applies from the next match.'), T('shadows', 'Shadows', 'Shadows cast by the map.'), T('antialias', 'Antialiasing', 'Smooths jagged edges. Takes effect after reloading the page.'),
     H('Camera and gun'), S('bob', 'Weapon bob', 0, 1, .05, '', 'How much the gun moves with your steps.')]],
   HUD: ['M4 5h16v14H4zM4 9h16M8 13h4', [H('On screen'), T('dmgNumbers', 'Enemy health and damage', 'Shows a health bar and running damage beside anyone you hit.'), T('showFps', 'FPS and ping', 'Frame rate and connection delay in the top left corner.')]],
   Sensitivity: ['M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6zM12 3v6', [
@@ -25,7 +28,12 @@ const TABS = {
   Keybinds: ['M3 7h18v10H3zM7 11h.01M11 11h.01M15 11h.01M8 14h8', [H('How keys behave'), P('sprintMode', 'Sprint', [['auto', 'Automatic'], ...HT], 'Automatic always sprints, and the sprint key makes you walk instead.'), P('crouchMode', 'Crouch and slide', HT, 'Hold keeps you low while the key is down. Toggle switches with each press.'), P('adsMode', 'Aim down sights', HT, 'Hold aims while the button is down. Toggle switches with each press.'), H('Keys'), { custom: bindTable }]],
   Crosshair: ['M12 3v6M12 15v6M3 12h6M15 12h6', [{ custom: crossPreview }, H('Colour'), { key: 'crossColor', label: 'Crosshair', color: true, about: 'Colour of the hip-fire crosshair.' }, { key: 'reticle', label: 'Sight reticle', color: true, about: 'Colour of the glowing mark inside the holo and red dot.' },
     H('Shape'), S('crossSize', 'Length', 0, 30, 1, 'px', 'Length of each line.'), S('crossGap', 'Gap', 0, 30, 1, 'px', 'Space between the lines and the centre.'), S('crossWidth', 'Thickness', 1, 8, 1, 'px', 'Thickness of each line.'), T('crossDot', 'Centre dot', 'Adds a dot in the exact centre.'), T('crossOutline', 'Outline', 'A dark edge that keeps the crosshair visible on bright walls.'), T('crossSpread', 'Open with spread', 'The gap widens to show how far shots can stray.')]],
-  Audio: ['M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6', [H('Volume'), S('volume', 'Master', 0, 1, .01, '', 'Everything: guns, footsteps and explosions.'), H('Hit marker'), { ...P('hitSound', 'Hit marker sound', HITS.map(([v, n]) => [v, n]), 'What you hear when you land a shot. Headshots play it higher. Changing it plays a preview.'), preview: sfx.tryHit }, { ...S('hitVolume', 'Hit marker volume', 0, 1, .01, '', 'How loud the hit marker and the kill chime are. Zero turns them off. Let go of the slider to hear it.'), preview: sfx.tryHit }]],
+  Audio: ['M4 10v4h4l5 4V6L8 10zM17 9a4 4 0 0 1 0 6', [
+    H('Game volume'), V('volume', 'All game sounds', 'Turns everything in a match up or down together. Menu clicks are not affected.', () => sfx.try('shot', 1)),
+    H('Guns and explosions'), V('gunsMine', 'Your gun', 'Your own shots.', () => sfx.try('shot', 1)), V('gunsFar', 'Other players’ guns', 'Shots from teammates and enemies. They still get quieter with distance.', () => sfx.try('shot', 0, near())), V('blasts', 'Explosions', 'Grenades and the bomb going off.', () => sfx.try('boom', near(9))),
+    H('Footsteps and movement'), V('stepsMine', 'Your footsteps', 'Your own steps. Turn these down to hear others more easily.', () => sfx.try('step', null, 'metal')), V('stepsFar', 'Other players’ footsteps', 'Steps from teammates and enemies.', () => sfx.try('step', near(), 'metal')), V('moves', 'Reloads and movement', 'Reloading, switching weapons, jumping, landing, climbing and melee.', () => sfx.try('reload')),
+    H('Hits and alerts'), { ...P('hitSound', 'Hit marker sound', HITS.map(([v, n]) => [v, n]), 'What you hear when you land a shot. Headshots play it higher. Changing it plays a preview.'), preview: sfx.tryHit }, V('hitVolume', 'Hit marker', 'How loud the hit marker is. Gunfire never drowns it out.', sfx.tryHit), V('killVolume', 'Kill chime', 'The two notes when you get a kill.', () => sfx.try('kill')), V('hurtVolume', 'Getting hit', 'The thud when someone hits you.', () => sfx.try('hurt')), V('alerts', 'Countdown and bomb', 'Round countdown, planting, defusing and the ticking bomb.', () => sfx.try('planted')),
+    H('Menus'), V('menuVolume', 'Menu clicks', 'Clicks in the menus. This has its own volume and is separate from everything in a match.', () => sfx.menu())]]
 };
 let tab = 'Video', capture = null;
 
@@ -64,6 +72,8 @@ function finish(code) {
 addEventListener('keydown', e => { if (!capture) return; e.preventDefault(); e.stopImmediatePropagation(); finish(e.code === 'Escape' ? undefined : e.code === 'Backspace' ? null : e.code); }, true);
 addEventListener('mousedown', e => { if (!capture) return; e.preventDefault(); e.stopImmediatePropagation(); finish('Mouse' + e.button); }, true);
 addEventListener('wheel', e => { if (!capture) return; e.preventDefault(); finish(e.deltaY > 0 ? 'WheelDown' : 'WheelUp'); }, { capture: true, passive: false });
+// Every button, picker and checkbox clicks, with the mouse or the keyboard. Capture, because many of them redraw themselves.
+addEventListener('click', e => { const t = e.target.closest?.('button, select, summary, input[type=checkbox], input[type=radio], input[type=color], label'); if (t && !t.disabled && !(t.tagName === 'LABEL' && t.control)) sfx.menu(t.classList.contains('primary') ? 1.25 : 1); }, true);
 addEventListener('contextmenu', e => { if (!$('settings').hidden) e.preventDefault(); });
 function drawSettings(focus, dir = 0) {
   const top = $('settings-body').scrollTop, names = Object.keys(TABS);
@@ -95,15 +105,20 @@ export function drawLoadout(box, onPick) {
 }
 
 // ---- Lobby
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), alike = (a, b) => { const p = rgb(a), q = rgb(b); return Math.hypot(...p.map((v, i) => v - q[i])) < 90; };
+/** Everything on the page that stands for a team follows the lobby's colours, with dark or light lettering, whichever reads better. */
+function paintTeams(rules) { for (const t of [0, 1]) { const c = rules['color' + t], [r, g, b] = rgb(c), s = document.documentElement.style; s.setProperty('--t' + t, c); s.setProperty('--on' + t, r * .3 + g * .59 + b * .11 > 120 ? '#10242b' : '#ffffff'); } }
 export function drawLobby(l, me, send) {
   const host = l.host === me, can = host && !l.playing; $('code').textContent = l.code;
   $('teams').replaceChildren(...[0, 1].map(t => {
-    const d = el('div', 'team'), on = l.members.filter(m => m.team === t); d.dataset.team = t; d.append(el('h3', '', t ? 'Coral team' : 'Teal team'));
+    const d = el('div', 'team'), on = l.members.filter(m => m.team === t); d.dataset.team = t; const h = el('h3', '', TEAMS[t]); d.append(h);
+    { const c = el('input'); c.type = 'color'; c.value = l.rules['color' + t]; c.disabled = !can; c.title = can ? `Pick a color for ${TEAMS[t]}` : `${TEAMS[t]}'s color. The host can change it.`; c.setAttribute('aria-label', `${TEAMS[t]} color`); c.onchange = () => send({ t: 'rule', key: 'color' + t, value: c.value }); h.append(c); }
     for (let i = 0; i < l.rules.size; i++) { const m = on[i], r = el('div', m ? 'seat' : 'seat empty'); if (m) { r.append(el('span', '', m.name + (m.id === me ? ' (you)' : ''))); if (m.id === l.host) r.append(el('small', '', 'Host')); else if (host) { const k = el('button', 'link', 'Remove'); k.onclick = () => send({ t: 'kick', id: m.id }); r.append(k); } } else if (!l.playing && l.members.find(x => x.id === me)?.team !== t) { const j = el('button', 'link', 'Switch to this team'); j.onclick = () => send({ t: 'team', team: t }); r.append(j); } else r.append(el('span', '', l.rules.fillBots ? 'Bot' : 'Open seat')); d.append(r); }
     return d;
   }));
+  paintTeams(l.rules); $('alike').hidden = !alike(l.rules.color0, l.rules.color1);
   const active = document.activeElement?.dataset?.rule;
-  $('rules').replaceChildren(...Object.entries(RULES).filter(([k, r]) => (!r.only || r.only === l.rules.mode) && (k !== 'botSkill' || l.rules.fillBots)).map(([k, r]) => {
+  $('rules').replaceChildren(...Object.entries(RULES).filter(([k, r]) => r.type !== 'color' && (!r.only || r.only.split(' ').includes(l.rules.mode)) && (k !== 'botSkill' || l.rules.fillBots)).map(([k, r]) => {
     const row = el('label', 'row'); row.append(el('span', '', r.label)); let i; const v = l.rules[k], put = value => send({ t: 'rule', key: k, value });
     if (r.type === 'bool') { i = el('input'); i.type = 'checkbox'; i.checked = v; i.onchange = () => put(i.checked); }
     else if (r.type === 'pick') { i = el('select'); r.options.forEach(([ov, t], n) => i.append(new Option(t, n, false, ov === v))); i.onchange = () => put(r.options[+i.value][0]); }
@@ -117,5 +132,6 @@ export function drawLobby(l, me, send) {
 function drawMap(c, m) {
   const g = c.getContext('2d'), k = Math.min(c.width / (m.bounds[0] * 2 + 3), c.height / (m.bounds[1] * 2 + 3)); g.fillStyle = '#10212b'; g.fillRect(0, 0, c.width, c.height);
   for (const s of m.solids.filter(s => !s.clip && s.y0 < 4).sort((a, b) => a.y1 - b.y1)) { const v = Math.max(0, Math.min(1, (s.y1 + 3) / 9)); g.fillStyle = `hsl(196 24% ${16 + v * 52}%)`; g.fillRect(c.width / 2 + s.x0 * k, c.height / 2 + s.z0 * k, (s.x1 - s.x0) * k, (s.z1 - s.z0) * k); }
-  m.spawns.forEach((l, t) => { g.fillStyle = t ? '#f0923e' : '#2fb8a6'; for (const [x, , z] of l) { g.beginPath(); g.arc(c.width / 2 + x * k, c.height / 2 + z * k, 3.5, 0, 7); g.fill(); } });
+  for (const s of m.sites ?? []) { g.fillStyle = 'rgba(246,189,75,.45)'; g.fillRect(c.width / 2 + s.x0 * k, c.height / 2 + s.z0 * k, (s.x1 - s.x0) * k, (s.z1 - s.z0) * k); g.fillStyle = '#fff'; g.font = '900 22px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s.id, c.width / 2 + (s.x0 + s.x1) / 2 * k, c.height / 2 + (s.z0 + s.z1) / 2 * k); }
+  m.spawns.forEach((l, t) => { g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--t' + t); for (const [x, , z] of l) { g.beginPath(); g.arc(c.width / 2 + x * k, c.height / 2 + z * k, 3.5, 0, 7); g.fill(); } });
 }

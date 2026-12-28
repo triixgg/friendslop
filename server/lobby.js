@@ -1,4 +1,4 @@
-import { cleanRule, defaultRules } from '../shared/rules.js';
+import { cleanRule, defaultRules, pairMap } from '../shared/rules.js';
 import { PRIMARIES, SECONDARIES } from '../shared/weapons.js';
 import { Match } from './match.js';
 
@@ -58,7 +58,7 @@ export class Lobby {
       if (this.members.size > v * 2) return m.conn.send({ t: 'error', text: 'Too many players here for that size.' });
       this.rules.size = v;
       for (const t of [0, 1]) for (const x of [...this.members.values()].reverse()) if (x.team === t && this.count(t) > v) x.team = 1 - t;
-    } else this.rules[key] = v;
+    } else { this.rules[key] = v; pairMap(this.rules, key); }
     this.sync();
   }
   setLoadout(m, a, b) {
