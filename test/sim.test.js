@@ -134,12 +134,11 @@ const duel = (rules = {}) => {
   wait(4.2); a.shieldUntil = b.shieldUntil = 0;
   return { m, a, b, wait };
 };
-test('duels heal on kill, team games regenerate after five seconds', () => {
-  const one = duel({ size: 1 }); one.a.hp = 50; one.wait(8); assert.equal(one.a.hp, 50);
-  one.m.damage(one.b, one.a, 999, 'x'); assert.equal(one.a.hp, 150);
-  const two = duel({ size: 2 }); two.m.damage(two.a, two.b, 200, 'x'); two.wait(4.8); assert.equal(two.a.hp, 50);
-  two.wait(4); assert.equal(two.a.hp, 250);
-  two.a.hp = 50; two.a.hurtAt = two.m.now; two.m.damage(two.b, two.a, 999, 'x'); assert.equal(two.a.hp, 50);
+test('a kill refills health in every mode, and nothing else heals', () => {
+  for (const size of [1, 2, 3, 4]) for (const mode of ['tdm', 'rounds']) {
+    const { m, a, b, wait } = duel({ size, mode }); a.hp = 50; wait(8); assert.equal(a.hp, 50);
+    m.damage(b, a, 100, 'x'); assert.equal(a.hp, 50); m.damage(b, a, 999, 'x'); assert.equal(a.hp, 250);
+  }
 });
 test('being hit changes health and nothing else', () => {
   const { m, a, b } = duel(), before = { ...a.s };

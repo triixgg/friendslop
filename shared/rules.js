@@ -12,7 +12,6 @@ export const RULES = {
   roundGoal: { label: 'Rounds to win', type: 'num', min: 1, max: 15, step: 1, def: 6, only: 'rounds' },
   roundTime: { label: 'Round time (sec)', type: 'num', min: 30, max: 240, step: 10, def: 90, only: 'rounds' },
   health: { label: 'Health', type: 'num', min: 50, max: 400, step: 25, def: 250 },
-  healing: { label: 'Healing', type: 'pick', options: [['auto', 'By team size'], ['regen', 'Regen after 5 sec'], ['kill', 'Heal on kill'], ['none', 'None']], def: 'auto' },
   speed: { label: 'Move speed (%)', type: 'num', min: 70, max: 150, step: 5, def: 100 },
   friendlyFire: { label: 'Friendly fire', type: 'bool', def: false },
   headOnly: { label: 'Headshots only', type: 'bool', def: false },
@@ -20,9 +19,6 @@ export const RULES = {
   fillBots: { label: 'Fill with bots', type: 'bool', def: false },
   botSkill: { label: 'Bot skill', type: 'pick', options: [[0, 'Easy'], [1, 'Normal'], [2, 'Hard']], def: 1 },
 };
-/** 'By team size' means duels heal on kill and team games regenerate. */
-export const healingOf = r => r.healing !== 'auto' ? r.healing : r.size === 1 ? 'kill' : 'regen';
-export const HEAL_ON_KILL = 0.4;                             // share of full health
 export const defaultRules = () => Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.def]));
 
 /** Returns the cleaned value, or undefined if it isn't acceptable. */

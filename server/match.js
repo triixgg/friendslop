@@ -4,7 +4,6 @@ import { MELEE, NADE, falloff } from '../shared/weapons.js';
 import { DT, newState, spawnState, step, weaponOf, eyeY, lookDir, shotDirs, throwNade, stepNade } from '../shared/sim.js';
 import { raycast, rayPlayer } from '../shared/physics.js';
 import { encodeBody, encodeSnap, F } from '../shared/protocol.js';
-import { healingOf, HEAL_ON_KILL } from '../shared/rules.js';
 import { Bot } from './bots.js';
 
 const REWIND_MS = 300;                                        // furthest back a shot may be judged
@@ -14,7 +13,6 @@ export class Match {
   /** io: { send(id, obj), snap(id, bytes), end() } */
   constructor(rules, io) {
     this.rules = { ...rules };
-    this.healing = healingOf(rules);
     this.map = MAPS[rules.map];
     this.io = io;
     this.ctx = { solids: this.map.solids, speed: rules.speed / 100 };
@@ -94,7 +92,6 @@ export class Match {
     for (const p of this.players.values()) {
       const s = p.s;
       if (s.alive) {
-        if (this.healing === 'regen' && p.hp < this.rules.health && now - p.hurtAt > 5000) p.hp = Math.min(this.rules.health, p.hp + this.rules.health * 0.3 / 60);
         if (s.y < -9) this.damage(p, null, 9999, 'fell');
       } else if (this.phase === 'live' && this.rules.mode === 'tdm' && now >= p.respawnAt) this.spawn(p);
       p.hist.push({ t: now, x: s.x, y: s.y, z: s.z, h: s.h, alive: s.alive, life: s.life });
@@ -230,7 +227,7 @@ export class Match {
     o.hp = 0; o.s.alive = 0; o.deaths++; o.respawnAt = this.now + this.rules.respawn * 1000;
     if (foe && by.team !== o.team) {
       by.kills++;
-      if (this.healing === 'kill' && by.s.alive) by.hp = Math.min(this.rules.health, by.hp + this.rules.health * HEAL_ON_KILL);
+      if (by.s.alive) by.hp = this.rules.health;                // siphon: every kill fills your health
       if (this.rules.mode === 'tdm') this.score[by.team]++; }
     this.events.push({ e: 'kill', id: o.id, by: foe ? by.id : null, how, head, hp: foe ? Math.ceil(by.hp) : 0 });
     this.dirty = true;

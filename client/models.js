@@ -8,7 +8,7 @@ export function gun(id, kind = 'iron', lite = false) {
   if (id === 2) kind = 'iron';
   const g = gunModel(id, kind !== 'iron', lite) ?? buildGun(id, kind === 'iron', lite);
   if (kind !== 'iron') {
-    const [top, f, size] = g.userData.rail, k = size * OPTIC_SIZE, o = buildOptic(kind), y = top + OPTIC_HEIGHT[kind] * k;
+    const [top, f, size] = g.userData.rail, k = size * OPTIC_SIZE[kind], o = buildOptic(kind), y = top + OPTIC_HEIGHT[kind] * k;
     o.scale.setScalar(k); o.position.set(0, y, -f); g.add(o); g.userData.sight = y; g.userData.aimMark = o.userData.mark; if (id < 5) g.userData.aimZ = f - .245; // every optic sits the same distance from the eye
   }
   g.userData.kind = kind; return g;

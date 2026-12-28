@@ -139,11 +139,11 @@ export class Arms {
     this.bones = {}; const list = names.map((k, i) => { const b = this.bones[k] = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrix.copy(inverse[i]).invert(); this.root.add(b); return b; });
     this.mesh = new THREE.SkinnedMesh(this.geometry, this.material); this.mesh.frustumCulled = false; this.mesh.bind(this.skeleton = new THREE.Skeleton(list, inverse), new THREE.Matrix4()); this.root.add(this.mesh);
   }
-  /** rig: the group holding the gun. away: 0 = both hands on the gun, 1 = the free hand is down fetching a magazine. */
-  update(rig, g, id, away) {
+  /** rig: the group holding the gun. aim: slides the free hand down a little, so fingertips never show in the sight. away: 0 = both hands on the gun, 1 = the free hand is down fetching a magazine. */
+  update(rig, g, id, away, aim = 0) {
     if (!model) return; if (!this.mesh) this.dress(); if (this.gun !== g) { this.gun = g; this.grip = null; } rig.updateMatrix(); const h = rig.matrix; this.grip ??= gripOf(g, id);
     for (const [s, side] of SIDES) {
-      let k = this.grip[s]; if (side < 0 && away) k = { ...k, palm: [k.palm[0] - .03 * away, k.palm[1] + (-.17 - k.palm[1]) * away, k.palm[2] + (-.04 - k.palm[2]) * away] };
+      let k = this.grip[s]; if (side < 0 && id < 5 && aim) k = { ...k, palm: [k.palm[0], k.palm[1] - .024 * aim, k.palm[2]] }; if (side < 0 && away) k = { ...k, palm: [k.palm[0] - .03 * away, k.palm[1] + (-.17 - k.palm[1]) * away, k.palm[2] + (-.04 - k.palm[2]) * away] };
       const from = T2.set(...k.palm).applyMatrix4(h); from.x += side < 0 ? -.3 : .22; from.y -= .36; from.z += side < 0 ? .44 : .42; setArm(this.bones, s, from, h, k, POLE.set(side * .5, -1, .1), 2.3); // forearms run on past the edge of the screen
     }
   }

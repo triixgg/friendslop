@@ -212,7 +212,7 @@ export class Game {
     const up = this.carry * this.carry * (3 - 2 * this.carry) * free, gl = this.glide * free;
     this.rig.position.set(up * .06 + gl * .03 + lerp(.19, 0, a) + Math.sin(this.bobT) * .012 * bob - sw * .16, lerp(-.2, -g.userData.sight, a) - Math.abs(Math.cos(this.bobT)) * .014 * bob - low - re * .1 - this.dip * .45 * free + this.lift * free - up * .07 - gl * .055, lerp(-.56, g.userData.aimZ ?? -.42, a) - sw * .2 + up * .1);
     this.rig.rotation.set(-re * .5 - low * 1.2 + up * .95 + this.lift * 1.2 * free, sw * .7 + up * .3, gl * .1 + up * .12 + re * .5);
-    const mine = this.info.get(this.me)?.team ?? 0; if (this.arms?.team !== mine) { if (this.arms) { this.pivot.remove(this.arms.root); this.arms.dispose(); } this.arms = new Arms(mine); this.pivot.add(this.arms.root); } this.arms.update(this.rig, g, w.id, re);
+    const mine = this.info.get(this.me)?.team ?? 0; if (this.arms?.team !== mine) { if (this.arms) { this.pivot.remove(this.arms.root); this.arms.dispose(); } this.arms = new Arms(mine); this.pivot.add(this.arms.root); } this.arms.update(this.rig, g, w.id, re, a);
     if (g.userData.aimMark) { g.userData.aimMark.material.color.set(settings.reticle); g.userData.aimMark.material.opacity = Math.max(0, (a - .35) / .65); }
     this.flash.visible = this.flashT > 0 && s.ads < .5; this.flash.position.set(0, g.userData.bore, g.userData.muzzle - .03); this.flash.rotation.z = s.shots * 2.3; this.flare.position.set(0, g.userData.sight * .8, -.24); this.flare.intensity = this.flashT > 0 ? .5 : 0; this.flashT = Math.max(0, (this.flashT ?? 0) - dt);
   }

@@ -38,7 +38,7 @@ Saltmarket is the big one, for 3v3 and 4v4. The others suit smaller teams. If a 
 
 - 250 health. Automatic primaries take about a second of body shots to kill; most headshots do about 1.5x.
 - Being hit only lowers health: no slow, flinch, screen shake, knockback or screen tint.
-- By default 1v1 heals 40% on a kill, and team sizes regenerate after 5 seconds without damage. The host can change it.
+- Every kill instantly refills your health, in every mode. Nothing else heals.
 
 ## Gunplay
 

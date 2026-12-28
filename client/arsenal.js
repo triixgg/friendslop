@@ -98,7 +98,7 @@ function knob(k, axis, r, len, f, y, x, color = BLACK) {
   const n = 16; if (axis === 'x') { k.pin(r, len, f, y, color, x, 24); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; k.pin(r * .09, len * .82, f + Math.cos(a) * r, y + Math.sin(a) * r, STEEL, x, 5); } const o = x + Math.sign(x) * (len / 2); k.pin(r * .72, .0012, f, y, STEEL, o, 20); k.box(f - r * .55, f + r * .55, y - r * .07, y + r * .07, .0024, VOID, { x: o, bevel: .0001, wear: 0 }); }
   else { k.post(r, y, y + len, f, color, x, 24); for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; k.post(r * .09, y + len * .1, y + len * .9, f + Math.cos(a) * r, STEEL, x + Math.sin(a) * r, 5); } k.post(r * .72, y + len, y + len + .0006, f, STEEL, x, 20); k.box(f - r * .55, f + r * .55, y + len, y + len + .0009, r * .14, VOID, { x, bevel: .0001, wear: 0 }); }
 }
-export const OPTIC_SIZE = .84, OPTIC_HEIGHT = { holo: .0352, dot: .0332 };       // glass centre above the rail, before scaling: low enough that the base clamps round it
+export const OPTIC_SIZE = { holo: .7, dot: .76 }, OPTIC_HEIGHT = { holo: .0352, dot: .0332 };       // glass centre above the rail, before scaling: low enough that the base clamps round it
 const OPTICS = {
   // Holographic: a rolled protective hood over square glass, on a flat body with a battery tube and rear buttons.
   holo(k) {

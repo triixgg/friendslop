@@ -1,6 +1,7 @@
 // Guns that use a real model file instead of the built-in block shapes.
 // To add one: drop the .glb in client/assets, add a line here, and credit its author in index.html and README.md.
-//   yaw, pitch: degrees that turn the file so the barrel points down -z · length: metres, muzzle to stock
+//   yaw, pitch, roll: degrees that turn the file so the barrel points down -z and the gun stands upright · mid: its centre line, in metres after turning
+//   length: metres, muzzle to stock
 //   grip: how far back from the muzzle the hand sits · drop: how far the hand is below the top of the gun
 //   rail: where an optic sits, as [height, position along the gun, size]
 //   post: the front sight, as [how far forward, how high it starts]; folded away while an optic is fitted
@@ -11,13 +12,13 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { modelFile } from './modelfiles.js';
 
 const FILES = {
-  1: { file: 'mp5.glb', yaw: 51.4, pitch: 4.2, length: 0.68, grip: 0.4, drop: 0.13, sight: 0.148, aimZ: -0.2, rail: [0.102, 0.085, 1], post: [0.352, 0.1], rear: 0.106 },
+  1: { file: 'mp5.glb', yaw: 52.15, pitch: 4.2, roll: -4.25, mid: 1.19474, length: 0.68, grip: 0.4, drop: 0.13, sight: 0.1185, aimZ: -0.2, rail: [0.102, 0.085, 1], post: [0.352, 0.1], rear: 0.106 },
 };
 const loaded = new Map();
 
 function prepare(gltf, f) {
   gltf.scene.updateMatrixWorld(true);
-  const turn = new THREE.Matrix4().makeRotationX(f.pitch * Math.PI / 180).multiply(new THREE.Matrix4().makeRotationY(f.yaw * Math.PI / 180));
+  const turn = new THREE.Matrix4().makeRotationZ(f.roll * Math.PI / 180).multiply(new THREE.Matrix4().makeRotationX(f.pitch * Math.PI / 180)).multiply(new THREE.Matrix4().makeRotationY(f.yaw * Math.PI / 180));
   const parts = [], box = new THREE.Box3();
   gltf.scene.traverse(o => {
     if (!o.isMesh) return;
@@ -27,11 +28,7 @@ function prepare(gltf, f) {
     const map = o.material.map, side = o.material.side; parts.push([geo, new THREE.MeshStandardMaterial({ map, side, roughness: .5, metalness: .4, envMapIntensity: .5 }), new THREE.MeshLambertMaterial({ map, side })]);
   });
   const k = f.length / (box.max.z - box.min.z);
-  // Centre on the muzzle, not the whole gun: bolts and levers stick out on one side.
-  let lo = Infinity, hi = -Infinity;
-  for (const [geo] of parts) { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) < box.min.z + 0.03 / k) { lo = Math.min(lo, p.getX(i)); hi = Math.max(hi, p.getX(i)); } }
-  const mid = (lo + hi) / 2;
-  for (const [geo] of parts) geo.translate(-mid, -box.max.y, -box.min.z).scale(k, k, k).translate(0, f.drop, -f.grip);
+  for (const [geo] of parts) geo.translate(-f.mid / k, -box.max.y, -box.min.z).scale(k, k, k).translate(0, f.drop, -f.grip);
   // A second copy without the iron sights, so they never stand in an optic's window.
   const clear = parts.map(([geo, ...mats]) => {
     const g = geo.index ? geo.toNonIndexed() : geo.clone(), p = g.attributes.position, keep = [];
