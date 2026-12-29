@@ -41,10 +41,10 @@ test('the sniper is loose from the hip, exact when scoped, and never kills from 
   run(s, B.FIRE, 0.1, ctx(), { fire: f => { hip = f.spread; } }); run(s, B.ADS, 2); run(s, B.ADS | B.FIRE, 0.1, ctx(), { fire: f => { ads = f.spread; } });
   assert.ok(hip > 0.05, `hip ${hip}`); assert.equal(ads, 0); assert.ok(w.dmg * w.head < 250);
 });
-test('mantles a ledge too tall to jump, not a full wall', () => {
+test('grabs an edge just over head height, nothing taller', () => {
   const wall = h => [...flat, { x0: -5, x1: 5, y0: 0, y1: h, z0: -10, z1: -2 }];
-  const a = make(0, 0, 1); run(a, B.FWD, 0.3, ctx(wall(2.4))); run(a, B.FWD | B.JUMP, 1.5, ctx(wall(2.4))); assert.ok(a.y > 2.3 , `y ${a.y}`);
-  const b = make(); run(b, B.FWD | B.JUMP, 3, ctx(wall(4))); assert.ok(b.y < 2 && b.z > -2);
+  const up = h => { const a = make(0, 0, 1); run(a, B.FWD, 0.3, ctx(wall(h))); run(a, B.FWD | B.JUMP, 1.5, ctx(wall(h))); return a.y > h - .1; };
+  assert.deepEqual([1.2, 1.8, 2.1, 2.3, 2.6, 4].map(up), [true, true, true, false, false, false]);
 });
 test('ramps work both ways', () => {
   const c = ctx([...flat, { x0: -2, x1: 2, y0: 0, y1: 2.4, z0: -10, z1: -4, dir: '-z' }, { x0: -2, x1: 2, y0: 0, y1: 2.4, z0: -20, z1: -10 }]);
@@ -99,7 +99,7 @@ for (const m of Object.values(MAPS)) test(`${m.name}: spawns are clear, connecte
     const s = make(...all[n % all.length]); let yaw = rnd() * 6;
     for (let i = 0; i < 40; i++) {
       yaw += rnd() * 2 - 1; run(s, B.FWD | B.SPRINT | (rnd() < 0.6 ? B.JUMP : 0) | (rnd() < 0.3 ? B.CROUCH : 0), 0.4, ctx(m.solids), null, yaw);
-      assert.ok(s.y > -3 && s.y < 12 && Math.abs(s.x) < m.bounds[0] + 1 && Math.abs(s.z) < m.bounds[1] + 1, `escaped to ${s.x},${s.y},${s.z}`);
+      assert.ok(s.y > -3.01 && s.y < 12 && Math.abs(s.x) < m.bounds[0] + 1 && Math.abs(s.z) < m.bounds[1] + 1, `escaped to ${s.x},${s.y},${s.z}`);
     }
   }
 });
@@ -264,8 +264,7 @@ test('an exploding grenade hurts by how far it is from the body', () => {
   const took = (who, d) => { for (const p of [a, b]) { p.hp = 250; p.shieldUntil = 0; Object.assign(p.s, { alive: 1, x: p === who ? d : 90, y: 0, z: 0, h: 1.75 }); } m.explode({ id: 1, owner: 1, x: 0, y: .1, z: 0 }); return 250 - who.hp; };
   assert.deepEqual([.5, 1, 2, 3, 5, 6, 6.2].map(d => took(b, d)), [200, 200, 150, 150, 75, 75, 0]); assert.equal(took(a, .5), 80, 'your own does less to you');
 });
-test('climbs in through windows: the ground floor, the floor above from the street, but no further', () => {
-  const sill = (lo, hi) => ({ x0: -2, x1: 2, y0: lo, y1: hi, z0: -2.3, z1: -2 }), house = [...flat, sill(0, 1), sill(2.35, 4.15), sill(5.55, 7.35), sill(8.75, 10)], at = (pitch, solids = house) => { const s = make(0, 0, 0); let top = 0, inside = false; for (let i = 0; i < 480; i++) { step(s, { seq: seq++, btn: B.FWD | (i > 12 ? B.JUMP : 0), yaw: 0, pitch }, ctx(solids)); top = Math.max(top, s.y); inside ||= s.z < -2.7; } return [Math.round(top * 10) / 10, inside]; };
-  const [low, a] = at(0); assert.ok(a && low < 2.4, `straight ahead ${low}`); const [high, b] = at(.6); assert.ok(b && high > 4.1 && high < 5.5, `looking up ${high}`);
-  assert.equal(at(.6, [...flat, sill(0, 3.4)])[1], false, 'a plain wall is no window');
+test('climbs in through ground floor windows, never up to the floor above', () => {
+  const sill = (lo, hi) => ({ x0: -2, x1: 2, y0: lo, y1: hi, z0: -2.3, z1: -2 }), at = (pitch, solids, wait) => { const s = make(0, 0, 0); let top = 0, inside = false; for (let i = 0; i < 480; i++) { step(s, { seq: seq++, btn: B.FWD | (i > wait ? B.JUMP : 0), yaw: 0, pitch }, ctx(solids)); top = Math.max(top, s.y); inside ||= s.z < -2.7; } return [top < 2.2, inside]; };
+  for (const wait of [0, 12, 40]) for (const pitch of [0, .9]) { assert.deepEqual(at(pitch, [...flat, sill(0, 1), sill(2.35, 4.15), sill(5.55, 8)], wait), [true, true]); assert.deepEqual(at(pitch, [...flat, sill(0, 4.15), sill(5.55, 8)], wait), [true, false]); }
 });

@@ -196,7 +196,7 @@ export class Character {
     const nod = e.pitch * .75; this.set('head', MID.set(this.lx * .4 + .018 * this.aim, e.h - .262 + bounce * .4, NECK.z - .03), A.set(-this.lx * .25 - .15 * this.aim, -Math.cos(nod), Math.sin(nod)), H1.set(.05, Math.sin(nod), -Math.cos(nod))); // cheek down on the stock
 
     // Arms: both hands go to the gun, elbows down and out.
-    this.grip ??= this.weapon === 'frag' ? FRAG_UP : gripOf(this.gun, this.weapon); this.hold.updateMatrix(); let at = this.hold.matrix, grip = this.grip; if (this.job) { this.root.updateMatrix(); at = WORK.copy(this.root.matrix).invert().multiply(this.job.at); grip = this.job.grip; } if (climb?.k && this.carried) { this.root.updateMatrix(); at = IDENTITY; const h = ROOT.copy(this.root.matrix).invert().multiply(climb.at), g = ledgeGrip(climb.up, clamp((h.elements[13] - e.h - .35) * 3, 0, 1)); grip = {}; for (const [s] of SIDES) { const from = T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix).toArray(), on = moved(g[s], h); on.palm = within(on.palm, from, model.upper + model.lower); grip[s] = between(this.carried[s], on, climb.k); } }
+    this.grip ??= this.weapon === 'frag' ? FRAG_UP : gripOf(this.gun, this.weapon); this.hold.updateMatrix(); let at = this.hold.matrix, grip = this.grip; if (this.job) { this.root.updateMatrix(); at = WORK.copy(this.root.matrix).invert().multiply(this.job.at); grip = this.job.grip; } if (climb?.k && this.carried) { this.root.updateMatrix(); at = IDENTITY; const h = ROOT.copy(this.root.matrix).invert().multiply(climb.at), g = ledgeGrip(climb.up); grip = {}; for (const [s] of SIDES) { const from = T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix).toArray(), on = moved(g[s], h); on.palm = within(on.palm, from, model.upper + model.lower); grip[s] = between(this.carried[s], on, climb.k); } }
     if (this.free) { const { k, at: palm } = this.free, h = at; at = IDENTITY; grip = { R: moved(grip.R, h), L: between(moved(grip.L, h), { palm, along: [.12, .35, -.93], face: [.96, -.15, .1], thumb: [.2, .6, -.75], fingers: fist(1, 1.3) }, k) }; }
     for (const [s, side] of SIDES) setArm(bones, s, T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix), at, grip[s], side < 0 && grip.L.under ? inLine(T2, at, grip.L) : POLE.set(side * lerp(side < 0 ? .8 : 1.1, side < 0 ? .5 : .75, this.aim), -1, .25));
 
@@ -247,9 +247,9 @@ export function bombGrip(typing, tap, side = 0) {
   if (!typing) return CARRY; const m = (a, b) => a.map((v, i) => Array.isArray(v) ? m(v, b[i]) : lerp(v, b[i], typing)), R = {}; for (const k in TYPE) R[k] = m(CARRY.R[k], TYPE[k]);
   R.palm = [R.palm[0] + side * .03 * typing, R.palm[1] - tap * .035 * typing, R.palm[2] - tap * .012 * typing]; return { L: CARRY.L, R };
 }
-/** Hands on a ledge, in the ledge's own space: y up, -z over the top of it. up: 0 hanging by the fingers, 1 pushing down on it with straight arms. wall: 1 while they are still on the wall below it. */
-export function ledgeGrip(up, wall = 0) {
-  const flat = (a, b) => a.map((v, i) => lerp(v, b[i], wall)), m = (a, b) => a.map((v, i) => lerp(v, b[i], up)), hand = side => ({ palm: m([side * .2, -.015, .035], [side * .2, .03, -.075]), along: m(flat([side * -.08, .8, -.6], [side * -.12, .98, -.12]), [side * -.3, -.05, -1]), face: m(flat([side * -.05, -.6, -.8], [0, -.12, -1]), [0, -1, .05]), fingers: fist(lerp(.5 - .38 * wall, .06, up), lerp(1.05 - .85 * wall, .12, up)), thumb: m([side * -.8, .5, -.35], [side * -.85, -.05, -.55]) });
+/** Hands on an edge, in the edge's own space: y up, -z over the top of it. up: 0 hanging with the fingers hooked over it, 1 pushing down on it with straight arms. */
+export function ledgeGrip(up) {
+  const m = (a, b) => a.map((v, i) => lerp(v, b[i], up)), hand = side => ({ palm: m([side * .2, .022, -.03], [side * .2, .03, -.075]), along: m([side * -.08, .5, -.86], [side * -.3, -.05, -1]), face: m([side * -.05, -.86, -.5], [0, -1, .05]), fingers: [0, 1, 2, 3].map(() => m([.75, .55, .3], [.06, .14, .2])), thumb: m([side * -.85, .1, -.5], [side * -.85, -.05, -.55]) });
   return { L: hand(-1), R: hand(1) };
 }
 const LONG = V(), ROOT = new THREE.Matrix4(), PART = { L: {}, R: {} }, SLUNG = new THREE.Quaternion().setFromEuler(new THREE.Euler(.5, Math.PI / 2, 0, 'YXZ')), IDENTITY = new THREE.Matrix4();
@@ -301,12 +301,11 @@ export class Arms {
     if (!model) return; if (!this.mesh) this.dress();
     for (const [s, side] of SIDES) { const from = T2.set(side * .22, -.3, .1), far = POINT.set(...grip[s].palm).applyMatrix4(h).distanceTo(from); setArm(this.bones, s, from, h, grip[s], POLE.set(side * .8, -.5, .3), clamp((far * 1.03 - model.upper) / model.lower, 1.1, 3)); }   // the sleeve ends just past the elbow, so the forearm is long enough to keep the elbow off screen
   }
-  /** Both hands on a ledge whose place in view is the matrix h. up: how far through the pull, k: how far the hands have come up from below. */
-  climb(h, up, k, step) {
-    if (!model) return; if (!this.mesh) this.dress(); const high = clamp((POINT.setFromMatrixPosition(h).length() - .58) * 4, 0, 1), g = ledgeGrip(up, high);
+  /** Both hands on an edge whose place in view is the matrix h. up: how far through the pull, k: how far the hands have come up from below. */
+  climb(h, up, k) {
+    if (!model) return; if (!this.mesh) this.dress(); const g = ledgeGrip(up);
     for (const [s, side] of SIDES) {
-      const from = [side * .24, -.34 - .1 * up, .1], on = moved(g[s], h), p = within(on.palm, [side * .2, -.1, 0], .78), short = Math.min(1, Math.hypot(...p.map((v, i) => v - on.palm[i])) * 2);
-      p[2] = Math.min(p[2], -.36); p[1] = Math.min(Math.max(p[1], p[2] * .5), p[2] * -.42) + short * Math.sin(step + side * Math.PI / 2) * .045; // kept where you can see them work, wherever the edge is, and hand over hand until they reach it
+      const from = [side * .24, -.34 - .1 * up, .1], on = moved(g[s], h), p = on.palm; p[2] = Math.min(p[2], -.3);
       on.palm = [lerp(side * .3, p[0], k), lerp(-.62, p[1], k), lerp(-.3, p[2], k)]; const far = Math.hypot(...on.palm.map((v, i) => v - from[i])); setArm(this.bones, s, T2.set(...from), IDENTITY, on, POLE.set(side * .9, -.5, .3), clamp((far * 1.03 - model.upper) / model.lower, 1, 3));
     }
   }

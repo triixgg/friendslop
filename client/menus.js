@@ -2,8 +2,8 @@ import { WEAPONS, PRIMARIES, SECONDARIES } from '../shared/weapons.js';
 import { HITS, sfx } from './audio.js';
 import { SIGHTS } from './models.js';
 import { SKINS } from './skin.js';
-import { ACTIONS, SCALES, BASE, bind, cm360, keyName, resetAll, resetBinds, save, settings } from './settings.js';
-import { $, el } from './hud.js';
+import { ACTIONS, DEFAULTS, SCALES, BASE, bind, cm360, keyName, resetAll, resetBinds, save, settings } from './settings.js';
+import { $, el, hudSample } from './hud.js';
 import { input } from './input.js';
 
 // ---- Settings: a full-screen page with a tab per topic, stepper rows, and a panel explaining the row you're on
@@ -20,7 +20,9 @@ const TABS = {
     H('Display'), S('fov', 'Field of view', 70, 125, 1, '°', 'How wide you see. Higher shows more to the sides and makes everything look smaller and faster.'), T('adsFov', 'Zoom in when aiming', 'Narrows the view when you aim down sights. The sniper scope always zooms.'),
     H('Graphics'), S('renderScale', 'Render scale', .4, 1.5, .05, '×', 'Resolution the game draws at. Lower this first if the game feels slow.'), T('autoScale', 'Automatic resolution', 'Draws a little smaller when the game can’t keep up 55 frames a second, so it stays smooth. Turn it off to always use the full render scale.'), P('detail', 'Graphics quality', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], 'High has everything: soft contact shadows, glow, reflections and realistic materials. Medium leaves out the contact shadows. Low keeps the same walls and cover but draws much less. Applies from the next match.'), T('shadows', 'Shadows', 'Shadows cast by the map.'), T('antialias', 'Antialiasing', 'Smooths jagged edges. Takes effect after reloading the page.'),
     H('Camera and gun'), S('bob', 'Weapon bob', 0, 1, .05, '', 'How much the gun moves with your steps.'), T('camo', 'Gun camos', 'Off gives every gun of yours its default look. While it is on, you pick a camo for each gun under Customize: Crown in your team’s color, Matte black or Ice white. The holo and red dot have a camo of their own there.')]],
-  HUD: ['M4 5h16v14H4zM4 9h16M8 13h4', [H('On screen'), T('dmgNumbers', 'Enemy health and damage', 'Shows a health bar and running damage beside anyone you hit.'), T('showFps', 'FPS and ping', 'Frame rate and connection delay in the bottom right corner.'),
+  HUD: ['M4 5h16v14H4zM4 9h16M8 13h4', [{ custom: hudSample }, H('Size and opacity'), S('hudScale', 'HUD size', .6, 1.4, .05, '×', 'Makes everything on the HUD bigger or smaller: health, ammo, weapons, score, minimap, compass and enemy health bars. The crosshair has its own size.'), S('hudOpacity', 'HUD opacity', 0, 1, .05, '', 'How solid the HUD is: your health, ammo, weapons, score, minimap, compass and kill feed. 0 hides it. The crosshair, hit markers and hit warnings always stay.'), S('foeOpacity', 'Enemy health bars', 0, 1, .05, '', 'How solid the health bar and damage number beside an enemy you hit are. 0 hides them.'), S('mateOpacity', 'Teammate health bars', 0, 1, .05, '', 'How solid the list of teammates and their health in the bottom left is. 0 hides it.'),
+    H('Colours'), { key: 'hudColor', label: 'Highlights', color: true, about: 'Your health bar, the weapon in your hands and the bomb badge. Team colours are picked by the host in the lobby.' }, { key: 'hudText', label: 'Text and icons', color: true, about: 'Numbers, names, icons and teammate health bars.' }, { key: 'hudPanel', label: 'Backgrounds', color: true, about: 'The see-through panels behind the score, minimap, weapons and names.' }, { button: 'Reset HUD colours', keys: ['hudColor', 'hudText', 'hudPanel'] },
+    H('On screen'), T('dmgNumbers', 'Enemy health and damage', 'Shows a health bar and running damage beside anyone you hit.'), T('showFps', 'FPS and ping', 'Frame rate and connection delay in the bottom right corner.'),
     H('Minimap'), T('mapShow', 'Show the minimap', 'The map in the top left corner. Attackers see the planted bomb on it. Defenders see it once they have looked at it from within 10 metres.'), { ...S('mapZoom', 'Zoom', 1, 10, .5, '×', '1 shows the whole map. 10 shows only the few metres around you.'), when: s => s.mapShow }, { ...T('mapCenter', 'Keep me in the middle', 'On, the map slides under you and you stay in the middle. Off, the map stays still and you move across it; it only moves on when you get near the edge.'), when: s => s.mapShow }, { ...T('mapTurn', 'Turn with my view', 'The map turns so that up is always the way you are looking.'), when: s => s.mapShow && s.mapCenter }]],
   Sensitivity: ['M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6zM12 3v6', [
     H('Mouse'), S('sensX', 'Sensitivity', .01, 10, .001, '', 'How far you turn for a given mouse movement. Type a number for an exact value.'), T('linkSens', 'Same up and down', 'Turn off to set vertical sensitivity on its own.'), { ...S('sensY', 'Vertical sensitivity', .01, 10, .001, '', 'How far you look up and down for a given mouse movement.'), when: s => !s.linkSens },
@@ -40,6 +42,7 @@ let tab = 'Video', capture = null;
 
 function row(o, redraw) {
   if (o.title) return el('h3', 'group', o.title);
+  if (o.button) { const b = el('button', '', o.button); b.onclick = () => { for (const k of o.keys) settings[k] = DEFAULTS[k]; save(); redraw(); }; return b; }
   const r = el('div', 'row set'), tell = () => { $('about-name').textContent = o.label; $('about-text').textContent = o.about ?? ''; for (const x of r.parentElement?.children ?? []) x.classList.toggle('at', x === r); }; r.addEventListener('pointerenter', tell); r.addEventListener('focusin', tell); r.append(el('span', '', o.label));
   const box = el('div', 'control'), set = v => { settings[o.key] = v; save(); }; r.append(box);
   if (o.color) { const i = el('input'); i.type = 'color'; i.value = settings[o.key]; i.setAttribute('aria-label', o.label); i.oninput = () => set(i.value); box.append(i); }

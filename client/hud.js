@@ -13,10 +13,19 @@ const ICON = {
   7: 'M2 9h11V7h3v2h11l2-2h3v2h14v7h-3v-3h-7l-2 1-1 5h-4l-1-5h-2l2 8h-4l-1-3 1 4h-4l-3-9H9l-1-2H2z',
   melee: 'M9 19 26 6l9-2-4 8-18 11zM8 17l5 6-3 1-4-5z', frag: 'M20 7V4h9v2h5l2 5h-2l-1-3h-2a9 9 0 1 1-11 0z',
 };
-const icon = d => { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), p = document.createElementNS(n, 'path'); s.setAttribute('viewBox', '0 0 48 24'); p.setAttribute('d', d); s.append(p); return s; };
+export const icon = d => { const n = 'http://www.w3.org/2000/svg', s = document.createElementNS(n, 'svg'), p = document.createElementNS(n, 'path'); s.setAttribute('viewBox', '0 0 48 24'); p.setAttribute('d', d); s.append(p); return s; };
 /** A health bar cut into blocks of 25. */
 function segments(e, hp, max) { const n = Math.max(4, Math.min(16, Math.round(max / 25))); if (e.children.length !== n) e.replaceChildren(...Array.from({ length: n }, () => { const b = el('i'); b.append(el('b')); return b; })); const k = Math.max(0, hp / max) * n; for (let i = 0; i < n; i++) { const w = Math.max(0, Math.min(1, k - i)).toFixed(2); if (e.children[i].v !== w) { e.children[i].v = w; e.children[i].firstChild.style.transform = `scaleX(${w})`; } } }
 
+const light = c => { const n = parseInt(c.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 140; };
+onSettings(s => { const c = document.documentElement.style; for (const [k, v] of [['--hud', s.hudColor], ['--on-hud', light(s.hudColor) ? '#0d0a16' : '#fff'], ['--hud-text', s.hudText], ['--hud-panel', s.hudPanel], ['--hud-size', s.hudScale], ['--hud-solid', s.hudOpacity], ['--foe-solid', s.foeOpacity], ['--mate-solid', s.mateOpacity]]) c.setProperty(k, v); });
+/** What the HUD settings look like, for the settings page. */
+export function hudSample() {
+  const box = el('div', 'hud-sample'), own = el('div', 'own'), mate = el('div', 'mate'), w = el('div'), life = el('div', 'life'), foe = el('div', 'foe'), kit = el('div', 'kit'), segs = hp => { const e = el('div', 'segs'); segments(e, hp, 250); return e; };
+  w.append(segs(190), el('span', '', 'Teammate')); mate.append(el('i', 'crest'), w); life.append(el('b', '', '175'), segs(175)); own.append(mate, life);
+  const bar = el('div'), fill = el('i'); fill.style.transform = 'scaleX(.6)'; bar.append(fill); foe.append(el('span', '', 'Enemy'), el('b', '', '100'), bar);
+  for (const [n, on] of [[0, 1], [5, 0]]) { const d = el('div', on ? 'on' : ''); d.append(icon(ICON[n])); kit.append(d); } box.append(own, foe, kit); return box;
+}
 export class Hud {
   constructor() {
     this.fpsN = 0; this.fpsT = 0; this.fps = 0; this.tracked = new Map();
@@ -100,7 +109,7 @@ export class Hud {
       if (!e || age > (t.dead ? 900 : 2500)) { t.e.remove(); this.tracked.delete(id); continue; }
       const p = t.dead ? t.p : [e.x, e.y + e.h, e.z], v = cam.position.clone().set(p[0], p[1] + .28, p[2]).project(cam);
       const hide = v.z > 1 || !canSee(p[0], p[1] - .2, p[2]); t.e.style.visibility = hide ? 'hidden' : ''; if (hide) continue;
-      t.e.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px, ${(-v.y * .5 + .5) * innerHeight}px) translate(-50%, -100%)`;
+      t.e.style.transform = `translate(${(v.x * .5 + .5) * innerWidth}px, ${(-v.y * .5 + .5) * innerHeight}px) translate(-50%, -100%) scale(${settings.hudScale})`;
       const k = t.dead ? 0 : e.hp / max; t.fill.style.transform = t.chip.style.transform = `scaleX(${k})`;
     }
   }

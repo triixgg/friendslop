@@ -32,7 +32,7 @@ Serve it over HTTPS when it isn't localhost. Browsers limit the invite-copy butt
 - Run and hold **crouch** to slide. Slides get a speed boost (short cooldown) and gain speed downhill.
 - **Jump out of a slide** to carry its speed through the air. Landing sheds part of it, and every jump needs its own press.
 - You can bend your path in the air, but you can't gain speed there.
-- Hold **jump and forward** at a window or ledge to pull yourself up and climb in. Second-floor windows are in reach from the street; when one is above another, look up to take the upper one. You can't shoot until you are over the edge.
+- Hold **jump and forward** at a window sill, a crate or a wall to grab the edge and pull yourself up. Edges up to 2.15 m above where you jumped, just over your head, are in reach. You can't shoot until you are over it.
 
 ## Maps
 
@@ -47,6 +47,10 @@ The host picks **day or night** in the match settings. Night has moonlight, lit 
 One attacker starts with the bomb and has two minutes to plant it on A or B (hold `F` inside the painted area). Once it's planted, the defenders have 40 seconds to defuse it. If time runs out before a plant, the defenders win the round. Kills still refill your health, but there are no respawns until the next round. Bots can plant and defuse.
 
 Attackers see the planted bomb on the minimap. A defender sees it there only after having it in view from within 10 metres, and never gets a marker over the bomb itself.
+
+### HUD
+
+Under Settings > HUD you can set the size of the HUD, how solid it is (with separate settings for enemy and teammate health bars), and its three colours: highlights, text and icons, and backgrounds. Team colours belong to the lobby.
 
 ## Minimap
 
