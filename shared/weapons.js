@@ -23,6 +23,8 @@ export const PRIMARIES = WEAPONS.filter(w => w.slot === 0).map(w => w.id);
 export const SECONDARIES = WEAPONS.filter(w => w.slot === 1).map(w => w.id);
 export const MELEE = { dmg: 110, range: 2.1, cd: 0.7 };
 // fuse: seconds from pulling the pin, whether it is still in the hand or already thrown · draw: time to take it out or get the gun back
+/** Light enough to run with in one hand, held straight up. The rest are carried low in both. */
+export const oneHanded = w => !!w.slot || w.id === 1;
 export const NADE = { count: 1, fuse: 3, draw: 0.28, speed: 17, cd: 0.7, radius: 6,
   dmg: [[1, 200], [2, 150], [3, 150], [5, 75], [6, 75]] };           // [metres from the blast, damage], sliding evenly from one to the next; nothing beyond the radius
 export function blast(d) {

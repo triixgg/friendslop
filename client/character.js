@@ -1,6 +1,6 @@
 // The players you see: one skinned model per team, posed every frame from how they are moving. No canned animations.
 import { GRIPS } from './grips.js';
-import { WEAPONS } from '../shared/weapons.js';
+import { WEAPONS, oneHanded } from '../shared/weapons.js';
 import * as THREE from 'three';
 import { gun, label } from './models.js';
 import { frag } from './arsenal.js';
@@ -173,6 +173,12 @@ export class Character {
     this.aim += ((flags.ads ? 1 : 0) - this.aim) * k(14); const up = this.aim, y = lerp(READY[1], GRIP[1], up); this.hold.position.y += y; this.hold.rotation.x -= .1 * (1 - up); this.hold.rotation.y = .1 * (1 - up);
     this.hold.translateX(lerp(READY[0], GRIP[0], up)).translateZ(lerp(READY[2], GRIP[2], up) + (e.weapon === 3 ? .055 : e.weapon === 4 ? .075 : 0)); // the pump and the machine gun are a long reach
 
+    // Running with nothing to shoot at: a big gun comes down to the waist, pointing at the ground and across the body; a small one goes straight up in the right hand while the left arm swings.
+    this.carry = (this.carry ?? 0) + ((speed > 6.1 && !flags.busy && !flags.slide && !job && low < .4 ? 1 : 0) - (this.carry ?? 0)) * k(flags.busy ? 26 : 9);
+    const q = this.carry * this.carry * (3 - 2 * this.carry), one = q > .001 && !flags.frag && !flags.climb?.k && oneHanded(WEAPONS[e.weapon]);
+    this.free = one ? { k: q, at: [-.27, neckY - .4 + Math.cos(this.phase) * .05, neckZ - .1 + Math.cos(this.phase) * .24] } : null;
+    if (one) { this.hold.position.lerp(A.set(this.lx * .35 + .2, neckY - .1, neckZ - .27), q); this.hold.rotation.x = lerp(this.hold.rotation.x, 1.42, q); this.hold.rotation.y *= 1 - q; }
+    else if (q > .001) { this.hold.position.x -= .02 * q; this.hold.position.y -= .13 * q; this.hold.position.z += .02 * q; this.hold.rotation.x = lerp(this.hold.rotation.x, -.62, q); this.hold.rotation.y += .55 * q; }
     if (flags.frag) { this.hold.position.set(this.lx * .35 + .3, neckY + .1, neckZ - .2); this.hold.rotation.set(e.pitch * .6 + .25, .1, -.2); } // up beside the head, ready to throw
     if (flags.climb?.k) { this.hold.updateMatrix(); const k2 = flags.climb.k, to = V(.05, neckY - .22, neckZ + .2); this.grip ??= this.weapon === 'frag' ? FRAG_UP : this.gun && gripOf(this.gun, this.weapon); this.carried = this.grip && { L: moved(this.grip.L, this.hold.matrix), R: moved(this.grip.R, this.hold.matrix) }; this.hold.position.lerp(to, k2); this.hold.quaternion.slerp(SLUNG, k2); } // both hands are needed, so the gun swings onto the back
     if (job) { this.hold.position.set(.05, neckY - .22, neckZ + .2); this.hold.rotation.set(.5, Math.PI / 2, 0, 'YXZ'); this.hold.rotation.order = 'XYZ'; } // the gun hangs across the back
@@ -191,6 +197,7 @@ export class Character {
 
     // Arms: both hands go to the gun, elbows down and out.
     this.grip ??= this.weapon === 'frag' ? FRAG_UP : gripOf(this.gun, this.weapon); this.hold.updateMatrix(); let at = this.hold.matrix, grip = this.grip; if (this.job) { this.root.updateMatrix(); at = WORK.copy(this.root.matrix).invert().multiply(this.job.at); grip = this.job.grip; } if (climb?.k && this.carried) { this.root.updateMatrix(); at = IDENTITY; const h = ROOT.copy(this.root.matrix).invert().multiply(climb.at), g = ledgeGrip(climb.up, clamp((h.elements[13] - e.h - .35) * 3, 0, 1)); grip = {}; for (const [s] of SIDES) { const from = T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix).toArray(), on = moved(g[s], h); on.palm = within(on.palm, from, model.upper + model.lower); grip[s] = between(this.carried[s], on, climb.k); } }
+    if (this.free) { const { k, at: palm } = this.free, h = at; at = IDENTITY; grip = { R: moved(grip.R, h), L: between(moved(grip.L, h), { palm, along: [.12, .35, -.93], face: [.96, -.15, .1], thumb: [.2, .6, -.75], fingers: fist(1, 1.3) }, k) }; }
     for (const [s, side] of SIDES) setArm(bones, s, T2.copy(model.arm[s]).applyMatrix4(bones.chest.matrix), at, grip[s], side < 0 && grip.L.under ? inLine(T2, at, grip.L) : POLE.set(side * lerp(side < 0 ? .8 : 1.1, side < 0 ? .5 : .75, this.aim), -1, .25));
 
     // Legs: put each foot somewhere, then solve the knee.
@@ -278,11 +285,13 @@ export class Arms {
     this.bones = {}; const list = names.map((k, i) => { const b = this.bones[k] = new THREE.Bone(); b.matrixAutoUpdate = false; b.matrix.copy(inverse[i]).invert(); this.root.add(b); return b; });
     this.mesh = new THREE.SkinnedMesh(this.geometry, this.material); this.mesh.frustumCulled = false; this.mesh.bind(this.skeleton = new THREE.Skeleton(list, inverse), new THREE.Matrix4()); this.root.add(this.mesh);
   }
-  /** rig: the group holding the gun. away: 0 = both hands on the gun, 1 = the free hand is down fetching a magazine. */
-  update(rig, g, id, away) {
+  /** rig: the group holding the gun. away: 0 = both hands on the gun, 1 = the free hand is down fetching a magazine. drop: how far the free hand has let go altogether. */
+  update(rig, g, id, away, drop = 0) {
     if (!model) return; if (!this.mesh) this.dress(); if (this.gun !== g) { this.gun = g; this.grip = null; } rig.updateMatrix(); const h = rig.matrix; this.grip ??= gripOf(g, id);
     for (const [s, side] of SIDES) {
       let k = this.grip[s]; if (side < 0 && away) k = { ...k, palm: [k.palm[0] - .03 * away, k.palm[1] + (-.17 - k.palm[1]) * away, k.palm[2] + (-.04 - k.palm[2]) * away] };
+      if (side < 0 && drop > .98) { for (const n in this.bones) if (n.endsWith('L')) this.bones[n].matrix.makeScale(0, 0, 0); continue; } // out of view
+      if (side < 0 && drop) k = { ...k, palm: [k.palm[0] - .25 * drop, k.palm[1] - .3 * drop, k.palm[2] + .5 * drop] };
       // Your shoulders are out of sight, so the arm is laid out from the hand back: the forearm keeps close to the line of the hand.
       const f = D1.set(...FOREARM[s]).normalize(), u = POLE.set(side * -.1, .8, -.6).normalize(), from = T2.set(...k.palm).applyMatrix4(h).addScaledVector(HAND.set(...k.along).transformDirection(h), -.045).addScaledVector(f, -model.lower * REACH[s]).addScaledVector(u, -model.upper); setArm(this.bones, s, from, h, k, POLE, REACH[s]);
     }
