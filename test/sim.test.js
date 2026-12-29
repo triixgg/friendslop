@@ -4,7 +4,7 @@ import { MAPS } from '../shared/maps.js';
 import { B, DT, FIELDS, newState, spawnState, step, shotDirs, lookDir, MOVE, spreadOf } from '../shared/sim.js';
 import { blocked, raycast, rayPlayer, topAt } from '../shared/physics.js';
 import { NADE, WEAPONS, blast, falloff } from '../shared/weapons.js';
-import { decodeInput, decodeSnap, encodeBody, encodeInput, encodeSnap } from '../shared/protocol.js';
+import { decodeInput, decodeSnap, encodeBody, encodeInput, encodeSnap, F } from '../shared/protocol.js';
 import { navGraph, findPath } from '../server/bots.js';
 import { Match } from '../server/match.js';
 import { defaultRules, cleanRule, pairMap } from '../shared/rules.js';
@@ -267,4 +267,11 @@ test('an exploding grenade hurts by how far it is from the body', () => {
 test('climbs in through ground floor windows, never up to the floor above', () => {
   const sill = (lo, hi) => ({ x0: -2, x1: 2, y0: lo, y1: hi, z0: -2.3, z1: -2 }), at = (pitch, solids, wait) => { const s = make(0, 0, 0); let top = 0, inside = false; for (let i = 0; i < 480; i++) { step(s, { seq: seq++, btn: B.FWD | (i > wait ? B.JUMP : 0), yaw: 0, pitch }, ctx(solids)); top = Math.max(top, s.y); inside ||= s.z < -2.7; } return [top < 2.2, inside]; };
   for (const wait of [0, 12, 40]) for (const pitch of [0, .9]) { assert.deepEqual(at(pitch, [...flat, sill(0, 1), sill(2.35, 4.15), sill(5.55, 8)], wait), [true, true]); assert.deepEqual(at(pitch, [...flat, sill(0, 4.15), sill(5.55, 8)], wait), [true, false]); }
+});
+
+test('silent walk is walking pace, and everyone is told', () => {
+  const s = make(); run(s, B.FWD | B.SPRINT | B.QUIET, 1); assert.ok(Math.abs(speed(s) - MOVE.walk) < .05, `${speed(s)}`);
+  assert.equal(decodeInput(new DataView(encodeInput([{ seq: 1, btn: B.QUIET | B.FWD, yaw: 0, pitch: 0 }], 5)))[0].btn, B.QUIET | B.FWD);
+  const e = { id: 1, flags: F.QUIET | F.CLIMB | F.ALIVE, x: 1, y: 2, z: 3, yaw: 1, pitch: 0, h: 1.75, weapon: 7, hp: 250 }, snap = decodeSnap(new DataView(encodeSnap(encodeBody(9, [e, { ...e, id: 2, flags: 1 }]), 4, s).buffer));
+  assert.deepEqual(snap.ents.map(q => [q.id, q.flags, q.hp, q.weapon]), [[1, e.flags, 250, 7], [2, 1, 250, 7]]);
 });

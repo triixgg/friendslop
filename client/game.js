@@ -53,8 +53,8 @@ export class Game {
     this.err = [0, 0, 0]; this.stepOff = 0; this.recPend = 0; this.recPendYaw = 0; this.sinceShot = 9; this.bobT = 0; 
     this.dip = 0; this.stride = 0; this.roll = 0; this.rush = 0; this.eye = [0, 5, 0]; this.fixes = 0; this.killer = null; this.diedAt = 0;
     this.hooks = {
-      fire: s => this.onFire(s), jump: () => sfx.jump(), land: v => { if (v > 3) { sfx.land(null, Math.min(1.3, v / 6)); sfx.step(null, this.floor(this.s), 1.2); this.dipPend = Math.min(.2, v * .02); } }, slide: () => { this.stride = 0; },
-      mantle: () => { sfx.mantle(); const s = this.s; this.climb = { k: 0, up: 0, out: 0, from: s.y, top: s.mantle, step: 0, at: this.ledge(s, -s.mx, -s.mz, s.mantle - .02, Math.atan2(-s.mx, -s.mz)) }; }, reload: (w, quick) => sfx.reload(null, quick), swap: () => sfx.swap(), dry: () => sfx.dry(), melee: () => { sfx.melee(); this.swing = 1; }, frag: () => sfx.swap(), pin: () => { sfx.pin(); this.beat = 0; }, nade: () => { sfx.melee(); this.toss = 1; },
+      fire: s => this.onFire(s), jump: () => { if (!this.quiet) sfx.jump(); }, land: v => { if (v > 3) { if (!this.quiet) { sfx.land(null, Math.min(1.3, v / 6)); sfx.step(null, this.floor(this.s), 1.2); } this.dipPend = Math.min(.2, v * .02); } }, slide: () => { this.stride = 0; },
+      mantle: () => { if (!this.quiet) sfx.mantle(); const s = this.s; this.climb = { k: 0, up: 0, out: 0, from: s.y, top: s.mantle, step: 0, at: this.ledge(s, -s.mx, -s.mz, s.mantle - .02, Math.atan2(-s.mx, -s.mz)) }; }, reload: (w, quick) => sfx.reload(null, quick), swap: () => sfx.swap(), dry: () => sfx.dry(), melee: () => { sfx.melee(); this.swing = 1; }, frag: () => sfx.swap(), pin: () => { sfx.pin(); this.beat = 0; }, nade: () => { sfx.melee(); this.toss = 1; },
     };
     this.kneel = 0; this.radar = new Minimap(renderer, this.map, this.scene); this.resize();
   }
@@ -151,6 +151,7 @@ export class Game {
       // Working on the bomb puts you on one knee, for real: everyone sees and hits you there.
       let btn = buttons(); if (this.job && Math.hypot(this.s.vx, this.s.vz) < 3) btn |= B.CROUCH;
       if (input.lock) this.lockOn(btn); const cmd = { seq: ++this.seq, btn, ...view() }, y = this.s.y, wasGround = this.s.ground, m = this.s.mantle;
+      this.quiet = !!(btn & B.QUIET); // silent walk: none of your own movement makes a sound, for anyone
       this.keepPrev(); step(this.s, cmd, this.ctx, this.hooks);
       const dy = this.s.y - y; if (wasGround && this.s.ground && !m && Math.abs(dy) > .04) { this.stepOff = Math.max(-.6, Math.min(.6, this.stepOff - dy)); this.prev.y += dy; }
       this.pending.push(cmd); if (this.pending.length > 240) this.pending.shift();
@@ -194,7 +195,7 @@ export class Game {
       this.eye = [lerp(this.prev.x, s.x, k) + this.err[0], lerp(this.prev.y, s.y, k) + h - .14 + this.err[1] + this.stepOff - this.dip, lerp(this.prev.z, s.z, k) + this.err[2]];
       this.roll += ((s.slide ? .018 : 0) - this.roll) * damp(10, dt);
       this.cam.position.set(...this.eye); this.cam.rotation.set(v.pitch, v.yaw, this.roll); this.kneelDown(dt, v); this.climbView(dt); if (settings.adsFov || w.scope) zoom = lerp(1, w.zoom, s.ads);
-      if (s.ground && !s.slide && speed > 2) { this.stride += speed * dt; this.bobT += dt * speed * 1.35; if (this.stride > 2.7) { this.stride = 0; if (s.h > 1.4) sfx.step(null, this.floor(s), speed > 6 ? 1 : .7); } }
+      if (s.ground && !s.slide && speed > 2) { this.stride += speed * dt; this.bobT += dt * speed * 1.35; if (this.stride > 2.7) { this.stride = 0; if (s.h > 1.4 && !this.quiet) sfx.step(null, this.floor(s), speed > 6 ? 1 : .7); } }
     } else { this.kneel = 0; this.high = this.climb = null; this.deathCam(dt); }
     // The slider is horizontal FOV at 16:9; three wants vertical.
     const half = Math.tan(settings.fov * RAD / 2) * zoom, rush = alive && speed > 7.6 * this.ctx.speed ? Math.min(5, (speed / this.ctx.speed - 7.6) * 2) : 0; this.rush += (rush - this.rush) * damp(6, dt);
@@ -227,7 +228,7 @@ export class Game {
   /** Your own climb: the view tips to bring the edge and your hands into sight, sags as they take the weight, and heaves over the top. */
   climbView(dt) {
     const s = this.s, c = this.climb; if (!c) return; if (!(this.climb = this.climbing(c, dt, this.eye[1] - this.high + .14, s.mantle > 0, s.ads > .02 || this.sinceShot < .1 || s.prev & B.FIRE))) return;
-    if (c.kick) sfx.step(null, 'stone', .7); const q = c.show * Math.min(1, settings.bob / .6), over = Math.sin(Math.min(1, c.out ? .5 + c.out / 2 : c.up / 2) * Math.PI);
+    if (c.kick && !this.quiet) sfx.step(null, 'stone', .7); const q = c.show * Math.min(1, settings.bob / .6), over = Math.sin(Math.min(1, c.out ? .5 + c.out / 2 : c.up / 2) * Math.PI);
     const e = c.at.elements, down = Math.atan2(this.cam.position.y - e[13], Math.max(.3, Math.hypot(e[12] - this.cam.position.x, e[14] - this.cam.position.z))) + this.cam.rotation.x; // how far below the middle of the view the edge is
     this.cam.rotation.x -= c.show * (c.out ? .55 * Math.max(0, 1 - c.out * 2) : 1 - .45 * c.up) * Math.max(-.3, Math.min(.55, down - Math.max(-.3, Math.min(.36, down)))); this.cam.position.y -= q * (1 - c.up) * .04; this.cam.rotation.x -= q * over * .07; this.cam.rotation.z += q * over * .024;
   }
@@ -254,9 +255,9 @@ export class Game {
       if (id === this.me) continue; const p = this.info.get(id); if (!p) continue; let c = this.chars.get(id);
       if (!c) { c = new Character(p.name, p.team, p.team === mine); this.scene.add(c.root); this.chars.set(id, c); c.x = e.x; c.z = e.z; c.stride = 0; }
       const alive = !!(e.flags & F.ALIVE); c.root.visible = alive && this.watching !== id; c.ghost(input.eyes && p.team !== mine); const dx = e.x - c.x, dz = e.z - c.z, moved = Math.hypot(dx, dz), v = moved < 1.5 && dt ? moved / dt : 0; c.x = e.x; c.z = e.z; c.v = lerp(c.v ?? 0, v, damp(15, dt)); if (moved < 1.5 && dt) { c.vx = lerp(c.vx ?? 0, dx / dt, damp(15, dt)); c.vz = lerp(c.vz ?? 0, dz / dt, damp(15, dt)); } if (!alive) continue;
-      const ground = !!(e.flags & F.GROUND), slide = !!(e.flags & F.SLIDE);
-      if (ground && !slide && e.h > 1.4) { c.stride += moved; if (c.stride > 2.4) { c.stride = 0; if (c.v > 3) sfx.step([e.x, e.y, e.z], this.floor(e), c.v > 6 ? 1 : .7); } }
-      const up = !!(e.flags & F.CLIMB); if (up && !c.wasUp) { const sin = Math.sin(e.yaw), cos = Math.cos(e.yaw), top = ledgeAt(this.map.solids, { ...e, base: e.y, vy: 0 }, sin, cos) ?? e.y + .8; c.climb = { k: 0, up: 0, out: 0, from: e.y, top, step: 0, at: this.ledge(e, sin, cos, top, e.yaw) }; sfx.mantle([e.x, e.y + 1, e.z]); } c.wasUp = up; if (c.climb) c.climb = this.climbing(c.climb, dt, e.y, up);
+      const ground = !!(e.flags & F.GROUND), slide = !!(e.flags & F.SLIDE), quiet = !!(e.flags & F.QUIET);
+      if (ground && !slide && e.h > 1.4) { c.stride += moved; if (c.stride > 2.4) { c.stride = 0; if (c.v > 3 && !quiet) sfx.step([e.x, e.y, e.z], this.floor(e), c.v > 6 ? 1 : .7); } }
+      const up = !!(e.flags & F.CLIMB); if (up && !c.wasUp) { const sin = Math.sin(e.yaw), cos = Math.cos(e.yaw), top = ledgeAt(this.map.solids, { ...e, base: e.y, vy: 0 }, sin, cos) ?? e.y + .8; c.climb = { k: 0, up: 0, out: 0, from: e.y, top, step: 0, at: this.ledge(e, sin, cos, top, e.yaw) }; if (!quiet) sfx.mantle([e.x, e.y + 1, e.z]); } c.wasUp = up; if (c.climb) c.climb = this.climbing(c.climb, dt, e.y, up);
       c.skins = p.skin; c.update(e, dt, c.v, { ground, slide, busy: performance.now() - (c.shotAt ?? -1e4) < 450 || !!(e.flags & (F.ADS | F.RELOAD | F.FRAG)), frag: !!(e.flags & F.FRAG), ads: !!(e.flags & F.ADS), work: this.goal?.work?.by === id ? this.goal.work : null, climb: c.climb && { ...c.climb, k: c.climb.show }, shield: !!(e.flags & F.SHIELD), far: Math.hypot(e.x - this.eye[0], e.z - this.eye[2]) * (this.cam.fov / 80) > 11, vx: c.vx, vz: c.vz }); const cp = Math.cos(e.pitch); c.muzzle = [e.x + Math.cos(e.yaw) * .075 - Math.sin(e.yaw) * cp * .9, e.y + e.h - (e.flags & F.ADS ? .28 : .46) + Math.sin(e.pitch) * .9, e.z - Math.sin(e.yaw) * .075 - Math.cos(e.yaw) * cp * .9];
     }
     for (const [id, c] of this.chars) if (this.seen && !this.seen.has(id)) { this.scene.remove(c.root); c.dispose(); this.chars.delete(id); }

@@ -4,7 +4,7 @@ import { RULES, TEAMS } from '../shared/rules.js';
 import { WEAPONS } from '../shared/weapons.js';
 import { $, el } from './hud.js';
 import { settings } from './settings.js';
-import { drawLoadout } from './menus.js';
+import { colourRows, drawLoadout } from './menus.js';
 import { mapPicture } from './modelfiles.js';
 
 const SWATCHES = ['#8420f0', '#d9dde2', '#2fb8a6', '#f0923e', '#e23a48', '#3d7bf0', '#e65aa8', '#58b23c', '#e8c22e', '#4a525e'];
@@ -39,7 +39,7 @@ export class LobbyUI {
     const me = this.mine(); paintTeams(l.rules, me?.team ?? 0); $('count').textContent = `${l.members.length}/${l.rules.size * 2}`;
     const start = $('start'); start.disabled = !this.can; start.children[1].textContent = this.host ? 'Start match' : 'Waiting'; start.lastElementChild.textContent = this.host ? '' : `for ${l.members.find(m => m.id === l.host)?.name ?? 'the host'} to start`;
     this.cards(l); this.tags(l);
-    if (!this.open) return; const titles = { lobby: 'Lobby', teams: 'Team settings', match: 'Match settings', loadout: 'Customize' }; $('panel-title').textContent = titles[this.open];
+    if (!this.open) return; const titles = { lobby: 'Lobby', teams: 'Team settings', match: 'Match settings', loadout: 'Customize', colours: 'Colours' }; $('panel-title').textContent = titles[this.open];
     const body = $('panel-body'), top = body.scrollTop, held = document.activeElement?.dataset?.keep, node = this[this.open + 'Panel'](l); if (node) body.replaceChildren(node); body.scrollTop = top; if (held) body.querySelector(`[data-keep="${held}"]`)?.focus();
   }
   cards(l) {
@@ -112,6 +112,9 @@ export class LobbyUI {
     else { const list = r.type === 'bool' ? [[false, 'Off'], [true, 'On']] : r.options, n = Math.max(0, list.findIndex(([o]) => o === v)), go = s => put(k, list[(n + s + list.length) % list.length][0]), st = (t, s, name) => { const b = button('step', t, () => go(s), off); b.dataset.keep = k + s; b.setAttribute('aria-label', `${r.label}: ${name}`); return b; }, mid = button('value', list[n][1], () => go(1), off), pips = el('i', 'pips'); mid.dataset.keep = k + 0; mid.setAttribute('aria-label', `${r.label}: ${list[n][1]}. Press to change`); list.forEach((_, i) => pips.append(el('b', i === n ? 'on' : ''))); mid.append(pips); box.append(st('‹', -1, 'previous'), mid, st('›', 1, 'next')); }
     return row;
   }
+
+  // ---- Menu and HUD colours. Yours alone, so nothing is sent; other people coming and going leaves the panel as it is.
+  coloursPanel() { return $('panel-body').querySelector('.hud-sample') ? null : colourRows(); }
 
   // ---- Loadout
   loadoutPanel(l) { const d = el('div', 'stack'), box = el('div', 'loadout'); box.id = 'loadout'; if (l.rules.weapons !== 'all') d.append(el('p', 'hint', `This match is ${WEAPONS[l.rules.weapons].name} only, so everyone gets that as their primary.`)); d.append(box); drawLoadout(box, this.loadout); return d; }

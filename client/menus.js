@@ -15,15 +15,25 @@ const T = (key, label, about) => ({ key, label, about, options: [[true, 'On'], [
 const P = (key, label, options, about) => ({ key, label, options, about });
 const H = title => ({ title });
 const HT = [['hold', 'Hold'], ['toggle', 'Toggle']];
+/** The colour choices, on their own settings tab and in the lobby. */
+const COLOURS = [
+  { ...T('hudMatch', 'One colour for everything', 'On, menus and HUD share one colour. Off, the HUD gets colours of its own.') },
+  { key: 'uiColor', label: s => s.hudMatch ? 'Menus and HUD' : 'Menus', color: true, swatches: true, about: 'The colour of the menus, the lobby and the logo. Only you see it. Team colours are picked by the host under Team settings.' },
+  { key: 'hudColor', label: 'HUD', color: true, swatches: true, when: s => !s.hudMatch, about: 'Your health bar, the weapon in your hands and the bomb badge.' },
+  { key: 'hudPanel', label: 'HUD backgrounds', color: true, when: s => !s.hudMatch, about: 'The see-through panels behind the score, minimap, weapons and names.' },
+  { key: 'hudText', label: 'HUD text and icons', color: true, about: 'Numbers, names, icons and teammate health bars.' },
+  { button: 'Reset colours', keys: ['uiColor', 'hudMatch', 'hudColor', 'hudText', 'hudPanel'] }];
+const PICKS = [['#9c1dfb', 'Purple'], ['#2f6bff', 'Blue'], ['#12b5c9', 'Teal'], ['#1fb35a', 'Green'], ['#ffc21f', 'Yellow'], ['#ff7a1a', 'Orange'], ['#ec2f45', 'Red'], ['#f04aa8', 'Pink'], ['#c9ced6', 'Silver']];
+export function colourRows() { const box = el('div', 'stack'), draw = () => box.replaceChildren(hudSample(), ...COLOURS.filter(o => !o.when || o.when(settings)).map(o => row(o, draw))); draw(); return box; }
 const TABS = {
   Video: ['M3 5h18v11H3zM8 20h8M12 16v4', [
     H('Display'), S('fov', 'Field of view', 70, 125, 1, '°', 'How wide you see. Higher shows more to the sides and makes everything look smaller and faster.'), T('adsFov', 'Zoom in when aiming', 'Narrows the view when you aim down sights. The sniper scope always zooms.'),
     H('Graphics'), S('renderScale', 'Render scale', .4, 1.5, .05, '×', 'Resolution the game draws at. Lower this first if the game feels slow.'), T('autoScale', 'Automatic resolution', 'Draws a little smaller when the game can’t keep up 55 frames a second, so it stays smooth. Turn it off to always use the full render scale.'), P('detail', 'Graphics quality', [['high', 'High'], ['medium', 'Medium'], ['low', 'Low']], 'High has everything: soft contact shadows, glow, reflections and realistic materials. Medium leaves out the contact shadows. Low keeps the same walls and cover but draws much less. Applies from the next match.'), T('shadows', 'Shadows', 'Shadows cast by the map.'), T('antialias', 'Antialiasing', 'Smooths jagged edges. Takes effect after reloading the page.'),
     H('Camera and gun'), S('bob', 'Weapon bob', 0, 1, .05, '', 'How much the gun moves with your steps.'), T('camo', 'Gun camos', 'Off gives every gun of yours its default look. While it is on, you pick a camo for each gun under Customize: Crown in your team’s color, Matte black or Ice white. The holo and red dot have a camo of their own there.')]],
   HUD: ['M4 5h16v14H4zM4 9h16M8 13h4', [{ custom: hudSample }, H('Size and opacity'), S('hudScale', 'HUD size', .6, 1.4, .05, '×', 'Makes everything on the HUD bigger or smaller: health, ammo, weapons, score, minimap, compass and enemy health bars. The crosshair has its own size.'), S('hudOpacity', 'HUD opacity', 0, 1, .05, '', 'How solid the HUD is: your health, ammo, weapons, score, minimap, compass and kill feed. 0 hides it. The crosshair, hit markers and hit warnings always stay.'), S('foeOpacity', 'Enemy health bars', 0, 1, .05, '', 'How solid the health bar and damage number beside an enemy you hit are. 0 hides them.'), S('mateOpacity', 'Teammate health bars', 0, 1, .05, '', 'How solid the list of teammates and their health in the bottom left is. 0 hides it.'),
-    H('Colours'), { key: 'hudColor', label: 'Highlights', color: true, about: 'Your health bar, the weapon in your hands and the bomb badge. Team colours are picked by the host in the lobby.' }, { key: 'hudText', label: 'Text and icons', color: true, about: 'Numbers, names, icons and teammate health bars.' }, { key: 'hudPanel', label: 'Backgrounds', color: true, about: 'The see-through panels behind the score, minimap, weapons and names.' }, { button: 'Reset HUD colours', keys: ['hudColor', 'hudText', 'hudPanel'] },
     H('On screen'), T('dmgNumbers', 'Enemy health and damage', 'Shows a health bar and running damage beside anyone you hit.'), T('showFps', 'FPS and ping', 'Frame rate and connection delay in the bottom right corner.'),
     H('Minimap'), T('mapShow', 'Show the minimap', 'The map in the top left corner. Attackers see the planted bomb on it. Defenders see it once they have looked at it from within 10 metres.'), { ...S('mapZoom', 'Zoom', 1, 10, .5, '×', '1 shows the whole map. 10 shows only the few metres around you.'), when: s => s.mapShow }, { ...T('mapCenter', 'Keep me in the middle', 'On, the map slides under you and you stay in the middle. Off, the map stays still and you move across it; it only moves on when you get near the edge.'), when: s => s.mapShow }, { ...T('mapTurn', 'Turn with my view', 'The map turns so that up is always the way you are looking.'), when: s => s.mapShow && s.mapCenter }]],
+  Colours: ['M12 3s6.5 7 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10 12 3 12 3zM12 18a3.5 3.5 0 0 1-3.5-3.5', [{ custom: hudSample }, H('Menus and HUD'), ...COLOURS]],
   Sensitivity: ['M12 3a6 6 0 0 1 6 6v6a6 6 0 0 1-12 0V9a6 6 0 0 1 6-6zM12 3v6', [
     H('Mouse'), S('sensX', 'Sensitivity', .01, 10, .001, '', 'How far you turn for a given mouse movement. Type a number for an exact value.'), T('linkSens', 'Same up and down', 'Turn off to set vertical sensitivity on its own.'), { ...S('sensY', 'Vertical sensitivity', .01, 10, .001, '', 'How far you look up and down for a given mouse movement.'), when: s => !s.linkSens },
     H('Aiming'), S('adsSens', 'Aiming multiplier', .05, 3, .01, '×', 'Sensitivity while aiming down sights, compared with the hip.'), S('scopeSens', 'Sniper scope multiplier', .05, 3, .01, '×', 'Sensitivity while looking through the sniper scope.'), P('adsScale', 'Scale with zoom', [['fov', 'On'], ['flat', 'Off']], 'On keeps on-screen speed the same when the view zooms in. Off uses only the multipliers above.'),
@@ -41,11 +51,12 @@ const TABS = {
 let tab = 'Video', capture = null;
 
 function row(o, redraw) {
+  if (typeof o.label === 'function') o = { ...o, label: o.label(settings) };
   if (o.title) return el('h3', 'group', o.title);
   if (o.button) { const b = el('button', '', o.button); b.onclick = () => { for (const k of o.keys) settings[k] = DEFAULTS[k]; save(); redraw(); }; return b; }
   const r = el('div', 'row set'), tell = () => { $('about-name').textContent = o.label; $('about-text').textContent = o.about ?? ''; for (const x of r.parentElement?.children ?? []) x.classList.toggle('at', x === r); }; r.addEventListener('pointerenter', tell); r.addEventListener('focusin', tell); r.append(el('span', '', o.label));
   const box = el('div', 'control'), set = v => { settings[o.key] = v; save(); }; r.append(box);
-  if (o.color) { const i = el('input'); i.type = 'color'; i.value = settings[o.key]; i.setAttribute('aria-label', o.label); i.oninput = () => set(i.value); box.append(i); }
+  if (o.color) { const i = el('input'); i.type = 'color'; i.value = settings[o.key]; i.setAttribute('aria-label', o.label); i.oninput = () => set(i.value); if (o.swatches) for (const [c, n] of PICKS) { const b = el('button', 'swatch'); b.style.background = c; b.title = n; b.setAttribute('aria-label', `${o.label}: ${n}`); b.onclick = () => { set(c); i.value = c; }; box.append(b); } box.append(i); }
   else if (o.options) {
     const n = o.options.findIndex(([v]) => v === settings[o.key]), go = d => { set(o.options[(n + d + o.options.length) % o.options.length][0]); redraw(o.key, d); o.preview?.(); }, bt = (t, d, name) => { const b = el('button', 'step', t); b.dataset.focus = o.key + d; b.setAttribute('aria-label', `${o.label}: ${name}`); b.onclick = () => go(d); return b; };
     const mid = el('button', 'value', o.options[Math.max(0, n)][1]); mid.dataset.focus = o.key + 0; mid.setAttribute('aria-label', `${o.label}: ${mid.textContent}. Press to change`); mid.onclick = () => go(1); const pips = el('i', 'pips'); o.options.forEach((_, i) => pips.append(el('b', i === n ? 'on' : ''))); mid.append(pips); box.append(bt('‹', -1, 'previous'), mid, bt('›', 1, 'next'));
@@ -65,7 +76,7 @@ function sensTools() {
   line.append(el('span', '', 'Copy from'), pick, val, go); box.append(out, line); return box;
 }
 function bindTable() {
-  const box = el('div', 'binds'), note = el('p', 'note', 'Click a slot, then press any key, mouse button or wheel direction. Esc cancels, Backspace clears.');
+  const box = el('div', 'binds'), note = el('p', 'note', 'Click a slot, then press any key, mouse button or wheel direction. Esc cancels, Backspace clears. Tip: in a browser tab, Ctrl+W closes the tab, so go fullscreen when you use Ctrl for silent walk.');
   for (const a of ACTIONS) { const r = el('div', 'row set'); r.append(el('span', '', a.label)); const p = el('div', 'control'); for (const i of [0, 1]) { const b = el('button', 'key', keyName(settings.binds[a.id][i])); b.setAttribute('aria-label', `${a.label}, slot ${i + 1}: ${b.textContent}`); b.onclick = () => { if (capture) return; b.textContent = 'Press…'; b.classList.add('on'); setTimeout(() => { capture = { id: a.id, i, note }; }, 0); }; p.append(b); } r.append(p); box.append(r); }
   const rs = el('button', '', 'Reset keybinds'); rs.onclick = () => { resetBinds(); drawSettings(); }; box.append(note, rs); return box;
 }

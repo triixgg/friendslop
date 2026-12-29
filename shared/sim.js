@@ -5,7 +5,7 @@ import { RADIUS, blocked, move, topAt, raycast, nearby } from './physics.js';
 
 export const TICK = 120, DT = 1 / TICK;                       // simulation steps per second
 export const STAND = 1.75, CROUCH = 1.1, EYE = 0.14;
-export const B = { FWD: 1, BACK: 2, LEFT: 4, RIGHT: 8, JUMP: 16, CROUCH: 32, SPRINT: 64, FIRE: 128, ADS: 256, RELOAD: 512, MELEE: 1024, NADE: 2048, SLOT1: 4096, SLOT2: 8192, SWAP: 16384, USE: 32768 };
+export const B = { FWD: 1, BACK: 2, LEFT: 4, RIGHT: 8, JUMP: 16, CROUCH: 32, SPRINT: 64, FIRE: 128, ADS: 256, RELOAD: 512, MELEE: 1024, NADE: 2048, SLOT1: 4096, SLOT2: 8192, SWAP: 16384, USE: 32768, QUIET: 65536 };
 
 export const MOVE = {
   walk: 5.5, sprint: 7.4, crouch: 3.1, adsMul: 0.88,
@@ -156,7 +156,7 @@ function movement(s, btn, pressed, yaw, ctx, on) {
         s.vx *= k; s.vz *= k;
       }
       if (wish) {
-        const sprint = btn & B.SPRINT && f > 0 && !low;
+        const sprint = btn & B.SPRINT && !(btn & B.QUIET) && f > 0 && !low;
         let v = low ? M.crouch : sprint ? M.sprint : M.walk;
         v *= ctx.speed * w.move * (1 - (1 - M.adsMul) * s.ads);
         // Changing direction bends your run instead of braking it first

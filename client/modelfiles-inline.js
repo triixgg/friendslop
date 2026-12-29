@@ -1,4 +1,6 @@
 import b_logo from './assets/brand/logo.webp';
+import b_paintl from './assets/brand/paint-l.webp';
+import b_paintr from './assets/brand/paint-r.webp';
 import m_floodgate from './assets/maps/floodgate.webp';
 import m_terrarium from './assets/maps/terrarium.webp';
 import m_kiln from './assets/maps/kiln.webp';
@@ -47,7 +49,7 @@ const files = { 'steps-metal.wav': steps, 'rifle.glb': rifle, 'shotgun.glb': sho
 export const modelFile = async name => { if (!files[name]?.length) throw new Error('missing ' + name); return files[name].slice().buffer; };
 const pictures = { 'brick-c.webp': t_brick_c, 'brick-n.webp': t_brick_n, 'cement-c.webp': t_cement_c, 'cement-n.webp': t_cement_n, 'clouds.webp': t_clouds, 'cobble-c.webp': t_cobble_c, 'cobble-n.webp': t_cobble_n, 'concrete-c.webp': t_concrete_c, 'concrete-n.webp': t_concrete_n, 'container-c.webp': t_container_c, 'container-n.webp': t_container_n, 'crate-c.webp': t_crate_c, 'crate-n.webp': t_crate_n, 'fabric-c.webp': t_fabric_c, 'fabric-n.webp': t_fabric_n, 'paving-c.webp': t_paving_c, 'paving-n.webp': t_paving_n, 'plaster-c.webp': t_plaster_c, 'plaster-n.webp': t_plaster_n, 'plate-c.webp': t_plate_c, 'plate-n.webp': t_plate_n, 'roof-c.webp': t_roof_c, 'roof-n.webp': t_roof_n, 'soil-c.webp': t_soil_c, 'soil-n.webp': t_soil_n, 'wood-c.webp': t_wood_c, 'wood-n.webp': t_wood_n, 'mural.webp': t_mural };
 export const textureUrl = async name => pictures[name];
-const brand = { 'logo.webp': b_logo };
+const brand = { 'logo.webp': b_logo, 'paint-l.webp': b_paintl, 'paint-r.webp': b_paintr };
 export const brandPicture = name => brand[name];
 const maps = { floodgate: m_floodgate, terrarium: m_terrarium, kiln: m_kiln, saltmarket: m_saltmarket, switchyard: m_switchyard };
 export const mapPicture = id => maps[id];

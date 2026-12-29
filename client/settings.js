@@ -6,7 +6,7 @@ export const SCALES = { 'CS2 / Apex': 0.022, 'Valorant': 0.07, 'Overwatch 2': 0.
 
 export const ACTIONS = [
   ['forward', 'Move forward', B.FWD, ['KeyW']], ['back', 'Move back', B.BACK, ['KeyS']], ['left', 'Move left', B.LEFT, ['KeyA']], ['right', 'Move right', B.RIGHT, ['KeyD']],
-  ['jump', 'Jump / mantle', B.JUMP, ['Space', 'WheelDown']], ['crouch', 'Crouch / slide', B.CROUCH, ['KeyC', 'ControlLeft']], ['sprint', 'Sprint', B.SPRINT, ['ShiftLeft']],
+  ['jump', 'Jump / mantle', B.JUMP, ['Space', 'WheelDown']], ['crouch', 'Crouch / slide', B.CROUCH, ['KeyC']], ['sprint', 'Sprint', B.SPRINT, ['ShiftLeft']], ['quiet', 'Silent walk (hold)', B.QUIET, ['ControlLeft']],
   ['fire', 'Fire', B.FIRE, ['Mouse0']], ['ads', 'Aim down sights', B.ADS, ['Mouse2']], ['reload', 'Reload', B.RELOAD, ['KeyR']],
   ['melee', 'Melee', B.MELEE, ['KeyV', 'Mouse3']], ['nade', 'Take out grenade', B.NADE, ['KeyG', 'Mouse4']],
   ['slot1', 'Primary weapon', B.SLOT1, ['Digit1']], ['slot2', 'Secondary weapon', B.SLOT2, ['Digit2']], ['swap', 'Swap weapon', B.SWAP, ['KeyQ']],
@@ -19,6 +19,7 @@ export const DEFAULTS = {
   sensX: 1.5, sensY: 1.5, linkSens: true, adsSens: 1, scopeSens: 1, adsScale: 'fov', invertY: false, rawInput: true, dpi: 800,
   adsMode: 'hold', crouchMode: 'hold', sprintMode: 'auto',
   fov: 103, adsFov: true, renderScale: 1, autoScale: true, shadows: true, detail: 'high', antialias: true, bob: 0.6, camo: true, showFps: true, dmgNumbers: true, mapShow: true, mapZoom: 5, mapCenter: true, mapTurn: false,
+  uiColor: '#9c1dfb', hudMatch: true, // hudMatch: the HUD takes the menu colour
   hudColor: '#9c1dfb', hudText: '#ffffff', hudPanel: '#140e2a', hudScale: 1, hudOpacity: 1, foeOpacity: 1, mateOpacity: 1,
   crossColor: '#ffffff', crossSize: 6, crossGap: 4, crossWidth: 2, crossDot: false, crossOutline: true, crossSpread: true,
   volume: 0.6, gunsMine: 1, gunsFar: 1, stepsMine: 1, stepsFar: 1, blasts: 1, moves: 1, alerts: 1, hurtVolume: 1, killVolume: 0.8, menuVolume: 0.6, hitVolume: 0.8, hitSound: 'tok',
@@ -35,6 +36,8 @@ try {
   const saved = JSON.parse(localStorage.getItem(KEY) ?? '{}');
   for (const k of Object.keys(DEFAULTS)) if (typeof saved[k] === typeof DEFAULTS[k]) settings[k] = ['sights', 'skins', 'optics'].includes(k) ? { ...DEFAULTS[k], ...saved[k] } : saved[k];
   for (const a of ACTIONS) if (Array.isArray(saved.binds?.[a.id])) settings.binds[a.id] = saved.binds[a.id].slice(0, 2);
+  // Settings from before silent walk: it takes left Ctrl over from crouch's old spare key, but never from a key someone picked themselves.
+  if (saved.binds && !saved.binds.quiet) { const c = settings.binds.crouch; if (c[0] === 'KeyC' && c[1] === 'ControlLeft') c[1] = null; if (Object.entries(settings.binds).some(([id, l]) => id !== 'quiet' && l.includes('ControlLeft'))) settings.binds.quiet = [null, null]; }
 } catch { /* unreadable settings fall back to defaults */ }
 
 const listeners = new Set();

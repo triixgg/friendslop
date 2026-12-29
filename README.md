@@ -15,7 +15,7 @@ Open http://localhost:3000 and you are standing in your own lobby.
 - **Lobby** shows the code to share, a button for a new code, and a place to type a friend's code.
 - **Team settings** has the team colors. The host can drag players between teams; dropping someone on another player swaps the two.
 - **Match settings** has the map, mode, time of day and rules. Turn on **Fill with bots** to play alone.
-Use Chrome or Edge for raw mouse input. Slide with `C`, or go fullscreen before using `Ctrl` (outside fullscreen, `Ctrl+W` closes the tab).
+Use Chrome or Edge for raw mouse input. Slide with `C`. Hold left `Ctrl` for silent walk: you move at walking speed and nobody, you included, hears your movement. Go fullscreen before using `Ctrl` (outside fullscreen, `Ctrl+W` closes the tab).
 
 ## Playing with friends online
 
@@ -50,7 +50,7 @@ Attackers see the planted bomb on the minimap. A defender sees it there only aft
 
 ### HUD
 
-Under Settings > HUD you can set the size of the HUD, how solid it is (with separate settings for enemy and teammate health bars), and its three colours: highlights, text and icons, and backgrounds. Team colours belong to the lobby.
+Under Settings > HUD you can set the size of the HUD, how solid it is (with separate settings for enemy and teammate health bars), and under Settings > Colours, or Colours at the top of the lobby, the colour of the menus and HUD, together or apart. Team colours belong to the lobby.
 
 ## Minimap
 

@@ -1,5 +1,6 @@
 import { TEAMS } from '../shared/rules.js';
 import { keyName, settings, onSettings } from './settings.js';
+import { hudColors, readable } from './theme.js';
 import { WEAPONS } from '../shared/weapons.js';
 export const $ = id => document.getElementById(id);
 export function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
@@ -17,8 +18,7 @@ export const icon = d => { const n = 'http://www.w3.org/2000/svg', s = document.
 /** A health bar cut into blocks of 25. */
 function segments(e, hp, max) { const n = Math.max(4, Math.min(16, Math.round(max / 25))); if (e.children.length !== n) e.replaceChildren(...Array.from({ length: n }, () => { const b = el('i'); b.append(el('b')); return b; })); const k = Math.max(0, hp / max) * n; for (let i = 0; i < n; i++) { const w = Math.max(0, Math.min(1, k - i)).toFixed(2); if (e.children[i].v !== w) { e.children[i].v = w; e.children[i].firstChild.style.transform = `scaleX(${w})`; } } }
 
-const light = c => { const n = parseInt(c.slice(1), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 > 140; };
-onSettings(s => { const c = document.documentElement.style; for (const [k, v] of [['--hud', s.hudColor], ['--on-hud', light(s.hudColor) ? '#0d0a16' : '#fff'], ['--hud-text', s.hudText], ['--hud-panel', s.hudPanel], ['--hud-size', s.hudScale], ['--hud-solid', s.hudOpacity], ['--foe-solid', s.foeOpacity], ['--mate-solid', s.mateOpacity]]) c.setProperty(k, v); });
+onSettings(s => { const c = document.documentElement.style, [main, panel] = hudColors(s); for (const [k, v] of [['--hud', main], ['--on-hud', readable(main)], ['--hud-text', s.hudText], ['--hud-panel', panel], ['--hud-size', s.hudScale], ['--hud-solid', s.hudOpacity], ['--foe-solid', s.foeOpacity], ['--mate-solid', s.mateOpacity]]) c.setProperty(k, v); });
 /** What the HUD settings look like, for the settings page. */
 export function hudSample() {
   const box = el('div', 'hud-sample'), own = el('div', 'own'), mate = el('div', 'mate'), w = el('div'), life = el('div', 'life'), foe = el('div', 'foe'), kit = el('div', 'kit'), segs = hp => { const e = el('div', 'segs'); segments(e, hp, 250); return e; };

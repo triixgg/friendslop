@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { Character, TEAM_COLORS } from './character.js';
 import { settings } from './settings.js';
+import { onTheme, shade } from './theme.js';
 import { crown } from './brand.js';
 
 // Where people stand: you in front, everyone else to either side and behind. [x, z, turned]
@@ -14,17 +15,18 @@ export class Stage {
     this.r = renderer; this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(27, 1, .1, 60); this.people = new Map(); this.t = 0; this.aim = [0, 0]; this.shift = this.side = 0; this.eye = [0, 0];
     const p = new THREE.PMREMGenerator(renderer); this.env = p.fromScene(new RoomEnvironment(), .04); p.dispose(); this.scene.environment = this.env.texture; this.scene.environmentIntensity = .32;
     this.colour = new THREE.Color(TEAM_COLORS[0]); this.scene.background = new THREE.Color(0x07050c); this.scene.fog = new THREE.Fog(0x07050c, 10, 26);
-    const [light, mid, dark, bright] = [0x3a2458, 0x281840, 0x1c112e, 0x6a1edb].map(color => new THREE.MeshLambertMaterial({ color })), box = (w, h, d, m, x, y, z, roll = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.z = roll; b.receiveShadow = true; this.scene.add(b); return b; };
+    const tinted = [], tint = (c, home, k = 1) => { tinted.push([c, home, k]); return c; }, [light, mid, dark, bright] = ['#3a2458', '#281840', '#1c112e', '#6a1edb'].map(home => { const m = new THREE.MeshLambertMaterial(); tint(m.color, home); return m; }), box = (w, h, d, m, x, y, z, roll = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.z = roll; b.receiveShadow = true; this.scene.add(b); return b; };
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 40).rotateX(-Math.PI / 2), mid); floor.receiveShadow = true; this.scene.add(floor);
     box(60, 24, .3, dark, 0, 10, -7.4);
     // Big slanted slabs at different depths, so the light catches their edges
     for (const [x, w, z, m] of [[-9.4, 2.4, -6.6, mid], [-6.2, 1.5, -6.2, light], [-3.4, 3.2, -6.8, mid], [.7, 3.7, -6.35, light], [4.7, 1.1, -5.9, bright], [7.2, 2.6, -6.7, mid], [10.6, 2.4, -6.2, light]]) box(w, 24, .4, m, x, 3.5, z, -.36);
-    this.glow = new THREE.MeshBasicMaterial({ fog: false }); this.glow.color.set(0x7a2bff).multiplyScalar(1.9);
-    const pic = document.createElement('canvas'); pic.width = pic.height = 512; crown(pic.getContext('2d'), 256, 256, 470, '#fff'); const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.7, 4.7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pic), color: 0x4a16a8, transparent: true, opacity: .42, depthWrite: false, fog: false })); sign.position.set(1.5, 2.15, -5.6); this.scene.add(sign); for (const [x, z] of [[-4.98, -6.2], [2.93, -6.05], [8.8, -6.3]]) box(.05, 24, .05, this.glow, x, 3.5, z, -.36);
+    this.glow = new THREE.MeshBasicMaterial({ fog: false }); tint(this.glow.color, '#7a2bff', 1.9);
+    const pic = document.createElement('canvas'); pic.width = pic.height = 512; crown(pic.getContext('2d'), 256, 256, 470, '#fff'); const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.7, 4.7), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pic), transparent: true, opacity: .42, depthWrite: false, fog: false })); tint(sign.material.color, '#4a16a8'); sign.position.set(1.5, 2.15, -5.6); this.scene.add(sign); for (const [x, z] of [[-4.98, -6.2], [2.93, -6.05], [8.8, -6.3]]) box(.05, 24, .05, this.glow, x, 3.5, z, -.36);
     // A low stand under the front player
     const stand = new THREE.Mesh(new THREE.CylinderGeometry(.92, .98, .09, 64), dark); stand.position.y = .045; stand.receiveShadow = true; this.scene.add(stand); const ring = new THREE.Mesh(new THREE.TorusGeometry(.95, .012, 8, 90).rotateX(Math.PI / 2), this.ring = new THREE.MeshBasicMaterial({ fog: false })); ring.position.y = .09; this.scene.add(ring);
     const key = this.key = new THREE.DirectionalLight(0xfff1dc, 3.1); key.position.set(-3.2, 5.6, 5.2); key.castShadow = true; key.shadow.mapSize.setScalar(2048); key.shadow.bias = -.0004; key.shadow.normalBias = .02; key.shadow.radius = 4; Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -3, near: 1, far: 20 });
-    const rim = new THREE.DirectionalLight(0x9a62ff, 5); rim.position.set(3.5, 3.4, -4.5); const fill = new THREE.HemisphereLight(0xffffff, 0x8a8a8a, .85); this.scene.add(key, rim, fill);
+    const rim = new THREE.DirectionalLight(0xffffff, 5); tint(rim.color, '#9a62ff'); rim.position.set(3.5, 3.4, -4.5); const fill = new THREE.HemisphereLight(0xffffff, 0x8a8a8a, .85); this.scene.add(key, rim, fill);
+    tint(this.scene.background, '#07050c'); tint(this.scene.fog.color, '#07050c'); onTheme(() => { for (const [c, home, k] of tinted) c.set(shade(home)).multiplyScalar(k); });
     addEventListener('pointermove', this.look = e => { this.aim = [e.clientX / innerWidth - .5, e.clientY / innerHeight - .5]; });
   }
   /** list: [{ id, team, gun }], you first. */
